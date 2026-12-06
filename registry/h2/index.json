@@ -1,0 +1,94 @@
+{
+  "robot": "h2",
+  "source": "H2 OTA 1.0.3.1 ai_sport 2.5.4.88",
+  "policies": [
+    {
+      "name": "hybrid_walk/601_hybrid_walk",
+      "family": "h2_fw",
+      "robot": "h2",
+      "dof": 31,
+      "policy": "assets/policies/h2/hybrid_walk/2026-04-19_15-01-43_LinkObs2_HeadGrav/actor_1.onnx",
+      "runnable": true,
+      "config": "registry/h2/hybrid_walk/601_hybrid_walk.yaml",
+      "note": "HybridWalk \u2014 the stock walker (23 actions: legs, waist, shoulders, elbows); steps from ~0.5 m/s commands",
+      "fsm_id": 601
+    },
+    {
+      "name": "hybrid_walk/601_2026-04-06_LinkObs2",
+      "family": "h2_fw",
+      "robot": "h2",
+      "dof": 31,
+      "policy": "assets/policies/h2/hybrid_walk/2026-04-06_21-11-28_LinkObs2/actor_1.onnx",
+      "runnable": true,
+      "config": "registry/h2/hybrid_walk/601_2026-04-06_LinkObs2.yaml",
+      "note": "HybridWalk \u2014 unreferenced checkpoint 2026-04-06_21-11-28_LinkObs2 under the shipped config",
+      "fsm_id": 601
+    },
+    {
+      "name": "hybrid_walk/601_2026-04-12_LinkObs2_HeadGrav_bigJointFric_armtureWaistP_re",
+      "family": "h2_fw",
+      "robot": "h2",
+      "dof": 31,
+      "policy": "assets/policies/h2/hybrid_walk/2026-04-12_17-30-02_LinkObs2_HeadGrav_bigJointFric_armtureWaistP_re/actor_1.onnx",
+      "runnable": true,
+      "config": "registry/h2/hybrid_walk/601_2026-04-12_LinkObs2_HeadGrav_bigJointFric_armtureWaistP_re.yaml",
+      "note": "HybridWalk \u2014 unreferenced checkpoint 2026-04-12_17-30-02_LinkObs2_HeadGrav_bigJointFric_armtureWaistP_re under the shipped config",
+      "fsm_id": 601
+    },
+    {
+      "name": "hybrid_walk/601_2026-04-19_LinkObs2_HeadGrav_Joffset0.085",
+      "family": "h2_fw",
+      "robot": "h2",
+      "dof": 31,
+      "policy": "assets/policies/h2/hybrid_walk/2026-04-19_15-55-44_LinkObs2_HeadGrav_Joffset0.085/actor_1.onnx",
+      "runnable": true,
+      "config": "registry/h2/hybrid_walk/601_2026-04-19_LinkObs2_HeadGrav_Joffset0.085.yaml",
+      "note": "HybridWalk \u2014 unreferenced checkpoint 2026-04-19_15-55-44_LinkObs2_HeadGrav_Joffset0.085 under the shipped config",
+      "fsm_id": 601
+    },
+    {
+      "name": "phase_walk/703_phase_walk",
+      "family": "h2_fw",
+      "robot": "h2",
+      "dof": 31,
+      "policy": "assets/policies/h2/arm_walk/2026-05-11_02-33-59_head_grav_slowPhase_fixColis/actor_1.onnx",
+      "runnable": true,
+      "config": "registry/h2/phase_walk/703_phase_walk.yaml",
+      "note": "PhaseWalk \u2014 legs + waist walker (15 actions), arms held at the locked pose (arm-SDK capable state)",
+      "fsm_id": 703
+    },
+    {
+      "name": "phase_walk/703_2026-04-09_head_grav",
+      "family": "h2_fw",
+      "robot": "h2",
+      "dof": 31,
+      "policy": "assets/policies/h2/arm_walk/2026-04-09_20-39-16_head_grav/actor_1.onnx",
+      "runnable": true,
+      "config": "registry/h2/phase_walk/703_2026-04-09_head_grav.yaml",
+      "note": "PhaseWalk \u2014 unreferenced checkpoint 2026-04-09_20-39-16_head_grav under the shipped config",
+      "fsm_id": 703
+    },
+    {
+      "name": "phase_walk/703_2026-05-09_head_grav_slowPhase_re_fixColis",
+      "family": "h2_fw",
+      "robot": "h2",
+      "dof": 31,
+      "policy": "assets/policies/h2/arm_walk/2026-05-09_13-05-51_head_grav_slowPhase_re_fixColis_/actor_1.onnx",
+      "runnable": true,
+      "config": "registry/h2/phase_walk/703_2026-05-09_head_grav_slowPhase_re_fixColis.yaml",
+      "note": "PhaseWalk \u2014 unreferenced checkpoint 2026-05-09_13-05-51_head_grav_slowPhase_re_fixColis_ under the shipped config",
+      "fsm_id": 703
+    },
+    {
+      "name": "phase_walk/703_2026-05-18_head_grav_slowPhase_fixColis",
+      "family": "h2_fw",
+      "robot": "h2",
+      "dof": 31,
+      "policy": "assets/policies/h2/arm_walk/2026-05-18_06-48-34_head_grav_slowPhase_fixColis/actor_1.onnx",
+      "runnable": true,
+      "config": "registry/h2/phase_walk/703_2026-05-18_head_grav_slowPhase_fixColis.yaml",
+      "note": "PhaseWalk \u2014 unreferenced checkpoint 2026-05-18_06-48-34_head_grav_slowPhase_fixColis under the shipped config",
+      "fsm_id": 703
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+# H2 FSM 703 PhaseWalk: legs + waist walker (15 actions), arms held at the locked pose (arm-SDK capable state)
+name: phase_walk/703_phase_walk
+robot: h2
+family: h2_fw
+source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
+control: {step_dt: 0.02, sim_dt: 0.001}
+policy: {path: assets/policies/h2/arm_walk/2026-05-11_02-33-59_head_grav_slowPhase_fixColis/actor_1.onnx, num_act: 31}
+h2:
+  firmware: true
+  fsm_id: 703
+  obs_scheme: phase_walk
+  cfg:
+    policy_action_clip: 100.0
+    policy_path: ../policies/arm_walk/2026-05-11_02-33-59_head_grav_slowPhase_fixColis/actor_1.onnx
+    upper_observed_joint_indices: [15, 16, 17, 18, 22, 23, 24, 25]
+    arm_joint_indices: [15, 16, 17, 18, 22, 23, 24, 25]
+    command_scale_low: [1.0, 1.0, 2.0]
+    command_scale_high: [1.0, 1.0, 3.0]
+    flip_priority: 10
+    toggle_button_name: button_START_
+    fast_toggle_button_name: ''
+    base_gait_f: 1.0
+    fast_gait_f: 1.0
+    base_gait_duty_factor: 0.5
+    fast_gait_duty_factor: 0.5
+    base_gait_foot_height: 0.05
+    fast_gait_foot_height: 0.05
+    base_gait_sync_speed: 10.0
+    fast_gait_sync_speed: 10.0
+    yaw_sensitivity_coef: 3.0
+    phase_lock_arm_joint_q: [0.15, 0.37, -0.2, 1.28, 0.15, -0.37, 0.2, 1.28]
+    overheat_step_duration: 5.0
+    overheat_threshold: 90.0
+    overheat_filter_count: 100
+    overheat_priority: 20
+    pose_threshold: [0.2, 0.2]
+    num_observations: 76
+    num_actions: 15
+    num_fixed_actions: 14
+    num_unobserved_dofs: 6
+    num_include_obs_steps: 6
+    command_obs_scale: [2.0, 2.0, 0.25]
+    gait_command_scale: [1.0, 1.0, 1.0, 1.0]
+    observation_scale_vector: [0.25, 0.25, 0.25, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
+      1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05,
+      0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
+      1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0]
+    observation_clip: 100.0
+    stand_smooth: false
+    action_scale: [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25,
+      0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25]
+    default_joint_q: [-0.32, -0.02, -0.17, 0.46, 0.0, -0.16, -0.32, 0.02, 0.17, 0.46, 0.0, -0.16, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    observation_default_joint_q: [-0.32, -0.02, -0.17, 0.46, 0.0, -0.16, -0.32, 0.02, 0.17, 0.46, 0.0, -0.16, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    joint_kp: [300, 300, 300, 300, 60, 60, 300, 300, 300, 300, 60, 60, 300, 300, 300, 100, 100, 40, 100, 20, 20, 20, 100,
+      100, 40, 100, 20, 20, 20]
+    joint_kd: [5.0, 5.0, 5.0, 5.0, 3.0, 3.0, 5.0, 5.0, 5.0, 5.0, 3.0, 3.0, 5.0, 5.0, 5.0, 3.0, 3.0, 2.0, 3.0, 0.2, 0.2, 0.2,
+      3.0, 3.0, 2.0, 3.0, 0.2, 0.2, 0.2]
+    joint_indices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+      28]
+    fixed_joint_indices: [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+    unobserved_joint_indices: [19, 20, 21, 26, 27, 28]
+    control_dt: 0.02
+    gait_phi_offset: [0.5, 0.0]
+    remote_command_sampling_frequency: 50.0
+    remote_command_cut_off_frequency: 0.6
+    init_lin_command_bias: [0.0, 0.0]
+    init_ang_command_bias: 0.0
+control_ui:
+  actions: []

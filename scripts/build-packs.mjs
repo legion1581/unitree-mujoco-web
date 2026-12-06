@@ -2,7 +2,7 @@
 /** Build every runnable policy of a robot into individual packs, then wrap the
  * whole folder into ONE per-model bundle you can hand to a file host.
  *
- *   node scripts/build-packs.mjs [--robot g1|r1|go2|as2] [--public <dir>] [--no-build] [--no-bundle]
+ *   node scripts/build-packs.mjs [--robot g1|r1|go2|as2|h2] [--public <dir>] [--no-build] [--no-bundle]
  *
  *   --robot  <name>   registry to read           (default: r1)
  *   --public <dir>    checkout holding registry/<robot>/ + assets/ (default: this repo; the
@@ -74,13 +74,15 @@ function buildPack(entry) {
   // extra networks the drivers run (G1 Cpy* stance / run, R1 turn / run / move nets, Go2 planner nets, AS2 walk /
   // recovery nets …)
   for (const [role, rel] of Object.entries({ ...(cfg.g1?.aux_models ?? {}), ...(cfg.r1?.aux_models ?? {}),
-                                              ...(cfg.go2?.aux_models ?? {}), ...(cfg.as2?.aux_models ?? {}) })) {
+                                              ...(cfg.go2?.aux_models ?? {}), ...(cfg.as2?.aux_models ?? {}),
+                                              ...(cfg.h2?.aux_models ?? {}) })) {
     const f = `aux/${role}.onnx`;
     files[f] = new Uint8Array(readFileSync(join(pub, onnxOf(rel))));
     (manifest.aux ??= {})[role] = f;
   }
-  // G1 / R1 drivers' extra data files (latent / motion csv, tables), copied as-is
-  for (const [role, rel] of Object.entries({ ...(cfg.g1?.aux_files ?? {}), ...(cfg.r1?.aux_files ?? {}) })) {
+  // G1 / R1 / H2 drivers' extra data files (latent / motion csv, tables), copied as-is
+  for (const [role, rel] of Object.entries({ ...(cfg.g1?.aux_files ?? {}), ...(cfg.r1?.aux_files ?? {}),
+                                              ...(cfg.h2?.aux_files ?? {}) })) {
     const f = `aux/${role}${rel.slice(rel.lastIndexOf("."))}`;
     files[f] = new Uint8Array(readFileSync(join(pub, rel)));
     (manifest.auxFiles ??= {})[role] = f;
