@@ -208,6 +208,10 @@
       #overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
                  background: var(--bg); z-index: 10; padding: 24px; }
       #overlay.hidden { display: none; }
+      #toast { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9; pointer-events: none;
+               max-width: 80%; padding: 7px 14px; border-radius: 6px; background: rgba(13, 17, 23, 0.82);
+               border: 1px solid var(--line-hi); color: var(--text); font-size: 13px; transition: opacity 0.4s; }
+      #toast.hidden { opacity: 0; }
       #overlay-msg { max-width: 520px; white-space: pre-wrap; line-height: 1.5; color: var(--text-2); }
       #overlay-msg[data-kind="busy"]::before { content: ""; display: block; width: 160px; height: 2px;
         margin: 0 0 12px; background: linear-gradient(90deg, var(--line-hi) 0 35%, var(--accent) 35% 65%, var(--line-hi) 65%);
@@ -249,6 +253,7 @@
       </aside>
       <div id="viewport">
         <div id="overlay"><div id="overlay-msg" data-kind="busy">Loading…</div></div>
+        <div id="toast" class="hidden"></div>
       </div>
       <aside id="policy-manager" class="hidden"></aside>
       <div id="panel"></div>

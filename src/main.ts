@@ -96,6 +96,8 @@ class App {
 
   private overlay = document.getElementById("overlay")!;
   private overlayMsg = document.getElementById("overlay-msg")!;
+  private toast = document.getElementById("toast")!;
+  private toastTimer = 0;
   private inspectorBody = document.getElementById("inspector-body")!;
   private lidarBox = this.makeLidarBox();
   private savedPrefs = "";
@@ -373,6 +375,12 @@ class App {
       case "busy": return this.showOverlay(m.msg, "busy");
       case "ready": return this.overlay.classList.add("hidden");
       case "notice": return this.showOverlay(m.msg, "notice");
+      case "toast":
+        this.toast.textContent = m.msg;
+        this.toast.classList.remove("hidden");
+        clearTimeout(this.toastTimer);
+        this.toastTimer = window.setTimeout(() => this.toast.classList.add("hidden"), 4000);
+        return;
       case "error": return this.showOverlay(m.msg, "error");
     }
   }

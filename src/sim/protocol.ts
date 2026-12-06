@@ -113,4 +113,5 @@ export type FromWorker =
   | { t: "busy"; msg: string }
   | { t: "ready" }
   | { t: "notice"; msg: string }   // informational (e.g. no model bundle on disk yet)
+  | { t: "toast"; msg: string }    // transient, non-blocking (e.g. "X finished → Y"): fades over the running view
   | { t: "error"; msg: string };

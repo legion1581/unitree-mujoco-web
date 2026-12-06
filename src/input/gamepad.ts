@@ -51,7 +51,7 @@ export class GamepadInput {
   // button press, so the first polls usually happen mid-gesture — sampling
   // them blindly bakes the user's stick deflection into the neutral and the
   // robot then drives itself on a stale phantom command after release. The
-  // sliding quiet-window arms as soon as the sticks are left alone. Until
+  // sliding quiet-window arms as soon as the sticks are left alone (and centred). Until
   // armed, poll() returns null and the keyboard command stays in charge.
   private neutral: number[] | null = null;
   private neutralIndex = -1;
@@ -134,6 +134,12 @@ export class GamepadInput {
         if (vals[vals.length - 1] - vals[0] > 0.06) quiet = false;
       }
       if (!quiet) return null;          // sticks moving — wait for a calm window
+      // A stick HELD still off-centre is also "quiet": Chrome reveals a pad on its first stick motion too, so
+      // pushing a stick before any button press would arm the deflected position as neutral and the robot then
+      // drives itself after release. Sticks rest at ~0, so only arm when they are near centre (the left stick
+      // always; the right one too on standard-mapped pads — raw pads may put a trigger on axes 2/3).
+      const sticks = g.mapping === "standard" ? [0, 1, 2, 3] : [0, 1];
+      if (sticks.some((i) => Math.abs(med[i] ?? 0) > 0.2)) return null;
       this.neutral = med;
       this.samples = [];
     }

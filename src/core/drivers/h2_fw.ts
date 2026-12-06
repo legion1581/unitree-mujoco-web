@@ -826,6 +826,9 @@ export class H2BeyondDriver extends H2FwBase {
     this.nObs = 2 * this.nRef * this.steps.length + 9 + 2 * this.obsJ.length + this.aj.length;
     this.zero = new Float32Array(this.nObs);
     this.last = new Float32Array(this.aj.length);
+    // joints the clip does not drive (the 29-joint clips 204-209 have no head) keep the FSM's head hold; without it
+    // they had kp 0 and the head hung limp, facing down
+    this.setHead(0, 40, 1);
     m.joint_names.forEach((n, i) => {
       const j = this.names.indexOf(n);
       if (j >= 0) { this.default[j] = m.default_joint_pos[i]; this.kp[j] = m.joint_stiffness[i]; this.kd[j] = m.joint_damping[i]; }
