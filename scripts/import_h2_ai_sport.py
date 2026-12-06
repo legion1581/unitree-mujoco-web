@@ -314,17 +314,18 @@ def main():
             if api == 201: motion["down"] = True          # ends lying face down: hold it until L2+Up
             fight_motions.append(motion)
             by_api[api] = (os.path.splitext(os.path.basename(path))[0].replace("vq_", ""), params[2])
+    # short button names (the combo / api is shown under each button): categories from the clips (length, travel,
+    # cooldown class); the dodge directions follow the legacy double-tap d-pad binding
+    fight_names = {0: "Strike 1", 1: "Strike 2", 2: "Strike 3", 3: "Strike 4", 20: "Kick 1", 21: "Kick 2",
+                   22: "Kick 3", 23: "Kick 4", 40: "Power strike", 41: "Lunge strike", 60: "Dodge forward",
+                   61: "Dodge left", 62: "Dodge right", 63: "Step back", 64: "Dodge in place", 80: "Taunt 1",
+                   81: "Taunt 2", 82: "Taunt 3", 201: "Get down (front)"}
     fight_actions = []
     for group, apis in fight_groups:
-        items = []
-        for api in apis:
-            if api not in by_api: continue
-            clip, cool = by_api[api]
-            how = legacy_combo.get(api) or legacy_double.get(api, "API only")
-            items.append({"combo": legacy_combo.get(api, f"api:{api}"),
-                          "label": f"{api} · {how}" + (f" · {cool} s cooldown" if cool else "") + f" · {clip}"})
+        items = [{"combo": legacy_combo.get(api, f"api:{api}"), "label": f"{fight_names.get(api, 'Motion')} · {api}"}
+                 for api in apis if api in by_api]
         fight_actions.append({"group": group, "items": items})
-    fight_actions[-1]["items"].append({"combo": "L2+Up", "label": "get up (front / back by lying side) · L2+Up"})
+    fight_actions[-1]["items"].append({"combo": "L2+Up", "label": "Get up"})
     pack("human_mimic/502_fight_library", 502, "mimic_playback",
          net("../policies/human_mimic/2025-12-25_22-03-39_punch_sz_mask_pos_4gpu_decoder.mnn"), "HumanMimic",
          f"guard-stance free walk (sticks) plus {len(fight_motions)} fight motions (stock scheduler blocks 502)", hm,

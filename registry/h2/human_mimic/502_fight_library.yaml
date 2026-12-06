@@ -179,33 +179,33 @@ control_ui:
   actions:
   - group: Hand strikes
     items:
-    - {combo: R1+Up, label: "0 \xB7 R1+Up \xB7 Take_007_skeleton_0_30hz_clip_115_150"}
-    - {combo: R1+Left, label: "1 \xB7 R1+Left \xB7 Take_007_skeleton_0_30hz_clip_190_225"}
-    - {combo: R1+Right, label: "2 \xB7 R1+Right \xB7 Take_007_skeleton_0_30hz_clip_230_270"}
-    - {combo: R1+Down, label: "3 \xB7 R1+Down \xB7 Take_007_skeleton_0_30hz_clip_320_365"}
+    - {combo: R1+Up, label: "Strike 1 \xB7 0"}
+    - {combo: R1+Left, label: "Strike 2 \xB7 1"}
+    - {combo: R1+Right, label: "Strike 3 \xB7 2"}
+    - {combo: R1+Down, label: "Strike 4 \xB7 3"}
   - group: Kicks
     items:
-    - {combo: R2+Up, label: "20 \xB7 R2+Up \xB7 30 s cooldown \xB7 Take_018_skeleton_0_30hz_clip_145_240"}
-    - {combo: R2+Left, label: "21 \xB7 R2+Left \xB7 30 s cooldown \xB7 Take_018_skeleton_0_30hz_clip_370_480"}
-    - {combo: R2+Right, label: "22 \xB7 R2+Right \xB7 30 s cooldown \xB7 Take_018_skeleton_0_30hz_clip_485_590"}
-    - {combo: R2+Down, label: "23 \xB7 R2+Down \xB7 30 s cooldown \xB7 Take_020_skeleton_0_30hz_clip_775_860"}
+    - {combo: R2+Up, label: "Kick 1 \xB7 20"}
+    - {combo: R2+Left, label: "Kick 2 \xB7 21"}
+    - {combo: R2+Right, label: "Kick 3 \xB7 22"}
+    - {combo: R2+Down, label: "Kick 4 \xB7 23"}
   - group: Power strikes
     items:
-    - {combo: R1+Select, label: "40 \xB7 R1+Select \xB7 40 s cooldown \xB7 Take_026_skeleton_0_30hz_clip_427_540"}
-    - {combo: R2+Select, label: "41 \xB7 R2+Select \xB7 40 s cooldown \xB7 Take_042_skeleton_0_30hz_clip_165_265"}
+    - {combo: R1+Select, label: "Power strike \xB7 40"}
+    - {combo: R2+Select, label: "Lunge strike \xB7 41"}
   - group: Dodges
     items:
-    - {combo: 'api:60', label: "60 \xB7 double Up \xB7 Take_035_skeleton_0_30hz_clip_240_290"}
-    - {combo: 'api:61', label: "61 \xB7 double Left \xB7 Take_051_skeleton_0_30hz_clip_385_420"}
-    - {combo: 'api:62', label: "62 \xB7 double Right \xB7 Take_051_skeleton_0_30hz_clip_480_525"}
-    - {combo: 'api:63', label: "63 \xB7 double Down \xB7 Take_051_skeleton_0_30hz_clip_440_475"}
-    - {combo: 'api:64', label: "64 \xB7 API only \xB7 Take_057_skeleton_0_30hz_clip_115_145"}
+    - {combo: 'api:60', label: "Dodge forward \xB7 60"}
+    - {combo: 'api:61', label: "Dodge left \xB7 61"}
+    - {combo: 'api:62', label: "Dodge right \xB7 62"}
+    - {combo: 'api:63', label: "Step back \xB7 63"}
+    - {combo: 'api:64', label: "Dodge in place \xB7 64"}
   - group: Taunts
     items:
-    - {combo: 'api:80', label: "80 \xB7 API only \xB7 Take_094_skeleton_0_30hz_clip_140_293"}
-    - {combo: 'api:81', label: "81 \xB7 double B \xB7 Take_090_skeleton_0_30hz_clip_120_205"}
-    - {combo: 'api:82', label: "82 \xB7 double A \xB7 Take_093_skeleton_0_30hz_clip_105_190"}
+    - {combo: 'api:80', label: "Taunt 1 \xB7 80"}
+    - {combo: 'api:81', label: "Taunt 2 \xB7 81"}
+    - {combo: 'api:82', label: "Taunt 3 \xB7 82"}
   - group: Floor
     items:
-    - {combo: L2+Down, label: "201 \xB7 L2+Down \xB7 Take_061_front_get_down"}
-    - {combo: L2+Up, label: "get up (front / back by lying side) \xB7 L2+Up"}
+    - {combo: L2+Down, label: "Get down (front) \xB7 201"}
+    - {combo: L2+Up, label: Get up}
