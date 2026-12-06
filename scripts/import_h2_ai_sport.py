@@ -24,9 +24,10 @@ SRC_TAG = "H2 OTA 1.0.3.1 ai_sport 2.5.4.88"
 
 # 515 HumanTeleop entry latent: the L2-normalised encoder output of default.csv the firmware feeds (bench capture t515)
 # BeyondMimic clips that do not complete on h2_bm (offline replay of the web driver, 2026-12-06) and per-clip notes
-BEYOND_FAIL = {155}
+BEYOND_FAIL = {155, 181}
 BEYOND_NOTE = {120: "; goes down to the floor and gets back up", 155: "; archived: an aerial (feet 2 m up), falls at take-off",
-               180: "; 45 s routine", 181: "; 44 s routine"}
+               181: "; archived: falls at 5.7 s on the corrected model (pelvis 8.55 kg + unitree_ros wrists; each alone completes)",
+               180: "; 45 s routine"}
 
 TELEOP_LATENT = [
     -0.15376131, -0.011526146, 0.00090464263, 0.1795591, 0.043652643, -0.14152732, 0.089356907, 0.036013406,
@@ -237,7 +238,7 @@ def main():
                 178: "Punch combo", 204: "Combo 1", 205: "Combo 2", 206: "Combo 3", 207: "Combo 4", 209: "Combo 5",
                 208: "Sprint 12 m", 180: "Routine 1", 181: "Routine 2"}
     bm_groups = [("Kicks & jumps", [122, 126, 153, 154, 128, 176, 177]), ("Moves", [121, 123, 127, 129, 130]),
-                 ("Combos", [178, 204, 205, 206, 207, 209]), ("Long", [180, 181, 208, 120])]
+                 ("Combos", [178, 204, 205, 206, 207, 209]), ("Long", [180, 208, 120])]
     have = {c["api"] for c in bm_clips}
     bm_actions = [{"group": g, "items": [{"combo": f"api:{a}", "label": f"{bm_names.get(a, 'Move')} · {a}"}
                                          for a in apis if a in have]} for g, apis in bm_groups]

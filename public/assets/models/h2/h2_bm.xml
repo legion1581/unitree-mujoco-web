@@ -35,6 +35,7 @@
     <mesh name="left_wrist_roll_link" content_type="model/stl" file="left_wrist_roll_link.stl"/>
     <mesh name="left_wrist_pitch_link" content_type="model/stl" file="left_wrist_pitch_link.stl"/>
     <mesh name="left_wrist_yaw_link" content_type="model/stl" file="left_wrist_yaw_link.stl"/>
+    <mesh name="left_hand_link" content_type="model/stl" file="left_hand_link.stl"/>
     <mesh name="right_shoulder_pitch_link" content_type="model/stl" file="right_shoulder_pitch_link.stl"/>
     <mesh name="right_shoulder_roll_link" content_type="model/stl" file="right_shoulder_roll_link.stl"/>
     <mesh name="right_shoulder_yaw_link" content_type="model/stl" file="right_shoulder_yaw_link.stl"/>
@@ -42,10 +43,12 @@
     <mesh name="right_wrist_roll_link" content_type="model/stl" file="right_wrist_roll_link.stl"/>
     <mesh name="right_wrist_pitch_link" content_type="model/stl" file="right_wrist_pitch_link.stl"/>
     <mesh name="right_wrist_yaw_link" content_type="model/stl" file="right_wrist_yaw_link.stl"/>
+    <mesh name="right_hand_link" content_type="model/stl" file="right_hand_link.stl"/>
   </asset>
 
   <worldbody>
     <body name="pelvis" pos="0 0 1.2">
+      <inertial pos="0.00027091 -3.31e-05 -0.0145255" quat="0.707868 0.706283 -0.00931318 0.0010183" mass="8.5477" diaginertia="0.0352772 0.0272349 0.0226885"/>
       <site name="imu" size="0.01" pos="0.0 0.0 0.0"/>
       <joint name="floating_base_joint" type="free" limited="false" actuatorfrclimited="false"/>
     <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.7 0.7 0.7 1" mesh="pelvis"/>
@@ -179,15 +182,20 @@
                     <inertial pos="0.035915 -0.00154506 0.00012879" quat="0.349429 0.616315 -0.3656 0.603649" mass="0.77426" diaginertia="0.000715547 0.000661189 0.000632495"/>
                     <joint name="left_wrist_roll_joint" armature="0.01902" pos="0 0 0" axis="1 0 0" range="-2.618 2.618" actuatorfrcrange="-60 60"/>
                     <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.7 0.7 0.7 1" mesh="left_wrist_roll_link"/>
-                    <body name="left_wrist_pitch_link" pos="0.037994 0.031144 0.00045104">
-                      <inertial pos="0.0651093 -0.0317607 0.00235463" quat="0.491682 0.228754 0.718653 0.435268" mass="0.615258" diaginertia="0.000423535 0.000417983 0.000396162"/>
+                    <body name="left_wrist_pitch_link" pos="0.079007 0.031144 0.00145104">
+                      <inertial pos="0.0240963 -0.0317607 0.00135463" quat="0.491682 0.228754 0.718653 0.435268" mass="0.615258" diaginertia="0.000423535 0.000417983 0.000396162"/>
                       <joint name="left_wrist_pitch_joint" armature="0.00361" pos="0 0 0" axis="0 1 0" range="-0.576 0.576" actuatorfrcrange="-10 10"/>
                       <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.7 0.7 0.7 1" mesh="left_wrist_pitch_link"/>
-                      <body name="left_wrist_yaw_link" pos="0.069283 -0.031045 -0.0006247">
-                        <inertial pos="0.0800267 -0.00476807 0.00340465" quat="0.488112 0.56744 0.412641 0.51912" mass="0.616082" diaginertia="0.00189912 0.00166583 0.000524241"/>
+                      <body name="left_wrist_yaw_link" pos="0.02827 -0.031045 -0.0016247">
+                        <inertial pos="0.0274455 -8.76e-06 0.00236406" quat="0.704651 -0.0545245 -0.0561003 0.705228" mass="0.197225" diaginertia="0.0002574 0.000213545 0.000166874"/>
                         <joint name="left_wrist_yaw_joint" armature="0.00361" pos="0 0 0" axis="0 0 1" range="-1.22 1.22" actuatorfrcrange="-10 10"/>
                         <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.4 0.4 0.4 1" mesh="left_wrist_yaw_link"/>
                         <geom type="mesh" rgba="0.4 0.4 0.4 1" mesh="left_wrist_yaw_link"/>
+                        <body name="left_hand_link" pos="0.0577152 0 -0.00014865">
+                          <inertial pos="0.0473176 -0.00706118 0.00403301" quat="0.4866 0.594457 0.360999 0.528698" mass="0.418857" diaginertia="0.000824815 0.000669355 0.00030713"/>
+                          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.4 0.4 0.4 1" mesh="left_hand_link"/>
+                          <geom type="mesh" rgba="0.4 0.4 0.4 1" mesh="left_hand_link"/>
+                        </body>
                       </body>
                     </body>
                   </body>
@@ -219,15 +227,20 @@
                     <inertial pos="0.0359137 0.00155865 0.00014187" quat="0.61587 0.348982 -0.602387 0.368844" mass="0.774265" diaginertia="0.00071595 0.000661595 0.000632525"/>
                     <joint name="right_wrist_roll_joint" armature="0.01902" pos="0 0 0" axis="1 0 0" range="-2.618 2.618" actuatorfrcrange="-60 60"/>
                     <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.7 0.7 0.7 1" mesh="right_wrist_roll_link"/>
-                    <body name="right_wrist_pitch_link" pos="0.037994 -0.031144 0.00045104">
-                      <inertial pos="0.0651131 0.0317523 0.00231986" quat="0.440426 0.716762 0.242507 0.483185" mass="0.615837" diaginertia="0.000424256 0.000418373 0.000396861"/>
+                    <body name="right_wrist_pitch_link" pos="0.079007 -0.031144 0.00145104">
+                      <inertial pos="0.0241001 0.0317523 0.00131986" quat="0.440426 0.716762 0.242507 0.483185" mass="0.615837" diaginertia="0.000424256 0.000418373 0.000396861"/>
                       <joint name="right_wrist_pitch_joint" armature="0.00361" pos="0 0 0" axis="0 1 0" range="-0.576 0.576" actuatorfrcrange="-10 10"/>
                       <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.7 0.7 0.7 1" mesh="right_wrist_pitch_link"/>
-                      <body name="right_wrist_yaw_link" pos="0.069283 0.031045 -0.0006247">
-                        <inertial pos="0.0800267 0.00476817 0.00340501" quat="0.519117 0.41264 0.567453 0.488102" mass="0.616082" diaginertia="0.00189915 0.00166585 0.00052423"/>
+                      <body name="right_wrist_yaw_link" pos="0.02827 0.031045 -0.0016247">
+                        <inertial pos="0.0274455 -8.76e-06 0.00236406" quat="0.705225 -0.0562161 -0.0547194 0.70463" mass="0.197225" diaginertia="0.00025742 0.000213552 0.000166878"/>
                         <joint name="right_wrist_yaw_joint" armature="0.00361" pos="0 0 0" axis="0 0 1" range="-1.22 1.22" actuatorfrcrange="-10 10"/>
                         <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.4 0.4 0.4 1" mesh="right_wrist_yaw_link"/>
                         <geom type="mesh" rgba="0.4 0.4 0.4 1" mesh="right_wrist_yaw_link"/>
+                        <body name="right_hand_link" pos="0.0582413 0 -0.00017221">
+                          <inertial pos="0.0473176 0.00706118 0.00403301" quat="0.528698 0.360999 0.594457 0.4866" mass="0.418857" diaginertia="0.000824815 0.000669355 0.00030713"/>
+                          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.4 0.4 0.4 1" mesh="right_hand_link"/>
+                          <geom type="mesh" rgba="0.4 0.4 0.4 1" mesh="right_hand_link"/>
+                        </body>
                       </body>
                     </body>
                   </body>

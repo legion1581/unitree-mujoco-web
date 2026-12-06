@@ -1,5 +1,9 @@
 /** Unitree H2 robot spec — 31-DOF full-size humanoid (1.8 m), the official unitree_mujoco model
- * (unitree_robots/h2/h2_mujoco.xml, unmodified).
+ * (unitree_robots/h2/h2_mujoco.xml) updated to Unitree's current H2 description (unitree_ros robots/h2_description,
+ * = unitree_rl_mjlab unitree_h2): the bionic-face head + its neck, the corrected wrist-pitch joint location (2026-11
+ * fix; the wrist-yaw frame and arm mass are unchanged) with the hand as its own link, and the pelvis inertia (the
+ * unitree_mujoco model has none, so MuJoCo took 4.25 kg from the mesh volume instead of 8.55 kg: 71.3 → 75.6 kg).
+ * The foot collision spheres / box stay the unitree_mujoco ones (the firmware bench plant's).
  *
  * 31 controlled joints in the firmware's rt/lowcmd / rt/lowstate (unitree_hg) order, which is also the order of
  * every ai_sport config array: left leg (0..5), right leg (6..11), waist (12..14), left arm (15..21), right arm

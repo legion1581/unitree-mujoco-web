@@ -36,6 +36,21 @@ Joint order everywhere is the firmware's motor order (31): left leg hip pitch, r
 arm; head pitch, yaw. The hips / knees are m107_v2 motors, the ankles and waist parallel linkages; the plant is the MJCF
 joint space.
 
+**Web model (2026-12-06).** The bench plant is the unitree_mujoco H2 (`unitree_robots/h2/h2_mujoco.xml`, added June
+2026 and not updated since). The web model has been moved to Unitree's current H2 description (unitree_ros
+`robots/h2_description` H2.urdf, the same as unitree_rl_mjlab `unitree_h2`). 26 of 32 meshes and every other joint,
+limit and inertia are identical. The differences:
+- the bionic-face head and its neck (unitree_mujoco ships the featureless H2 Plus shell);
+- the wrist-pitch joint 41 mm further out (unitree_ros fix 2026-11-03, also in H2_Plus.urdf; the wrist-yaw frame and
+  the 0.616 kg wrist + hand mass are unchanged), with the hand as its own `hand_link`;
+- the pelvis inertia (8.548 kg). The unitree_mujoco model has none, so MuJoCo took 4.25 kg from the mesh volume:
+  the robot is 75.6 kg instead of 71.3 kg.
+
+The foot collision shapes stay the unitree_mujoco ones. unitree_rl_mjlab has changed them (2026-11-22); this is
+untested here. Re-verified on the new model: 601 / 504 / 701 / 703 / 502 walk, turn and stand; 802 both get-ups,
+550 / 503 / 1100 / 515 stand; BeyondMimic 21 of 23 (new: 181 falls at 5.7 s with both changes, completes with
+either alone).
+
 ## FSM ids
 
 | id | state | stock reachability | in the web |
@@ -145,7 +160,7 @@ the root-rotation term relative to the default trajectory's attitude. Head kp 30
 **Web pack: `beyond_mimic/100_beyond_mimic`, an API library.** Between clips it idles on the 504 TrajLoco walker
 (where the firmware goes after each clip; the sticks walk). Each Moves button (`api:<id>`, grouped as Kicks & jumps /
 Moves / Combos / Long) seats the robot in its clip's reference state at its current position and heading, plays the
-clip and returns to the walker from the last state. A press during a clip queues the next clip. 155 is left out.
+clip and returns to the walker from the last state. A press during a clip queues the next clip. 155 and 181 are left out.
 The 22 single-clip packs below are archived (same driver). The duplicate pairs 126/153, 122/154 and 128/155 are the
 same motions, trained separately. Web deviation: the wrists are held at 0. The references roll the forearms (left
 wrist roll averages −0.4 to −0.75, against the policy's own default of +0.4), which twists the wrist-roll link
@@ -174,7 +189,7 @@ mid-motion, e.g. 121 at 9 rad/s).
 Why the stock firmware falls on the bench, and why the clips need `h2_bm`: these are high-gain trackers (hip / knee
 kp 633, kd 40) trained with realistic reflected rotor inertia; on the unitree_mujoco H2 (armature 0.01 everywhere) they
 track slow phases but lose the dynamic ones (a fast run fails exactly when the feet should lift). Offline, firmware
-observation: plain model 14 of 23 clips complete; `h2_bm` 22 of 23. The bench additionally enters from the HybridWalk
+observation: plain model 14 of 23 clips complete; `h2_bm` 22 of 23 (21 since the pelvis / wrist model update: 181). The bench additionally enters from the HybridWalk
 stand into a mid-motion reference frame. Kinematics are not the issue: the reference body poses match the H2 model to
 millimetres (the training model's "ankle_roll_link" is the foot), and the H2 Plus differs only by its hands.
 Self-collision, finer physics, ground friction and torque margins made no difference.

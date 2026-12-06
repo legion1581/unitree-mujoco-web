@@ -1,10 +1,13 @@
 {
  "files": [
+  "h2.xml",
+  "h2_bm.xml",
   "meshes/head_pitch_link.stl",
   "meshes/head_yaw_link.stl",
   "meshes/left_ankle_pitch_link.stl",
   "meshes/left_ankle_roll_link.stl",
   "meshes/left_elbow_link.stl",
+  "meshes/left_hand_link.stl",
   "meshes/left_hip_pitch_link.stl",
   "meshes/left_hip_roll_link.stl",
   "meshes/left_hip_yaw_link.stl",
@@ -19,6 +22,7 @@
   "meshes/right_ankle_pitch_link.stl",
   "meshes/right_ankle_roll_link.stl",
   "meshes/right_elbow_link.stl",
+  "meshes/right_hand_link.stl",
   "meshes/right_hip_pitch_link.stl",
   "meshes/right_hip_roll_link.stl",
   "meshes/right_hip_yaw_link.stl",
@@ -32,9 +36,7 @@
   "meshes/torso_link.stl",
   "meshes/waist_roll_link.stl",
   "meshes/waist_yaw_link.stl",
-  "h2.xml",
   "scene.xml",
-  "h2_bm.xml",
   "scene_bm.xml"
  ]
 }

@@ -1,4 +1,4 @@
-# H2 FSM 100 BeyondMimic: API 181, embedded reference rows 500–2679; 44 s routine
+# H2 FSM 100 BeyondMimic: API 181, embedded reference rows 500–2679; archived: falls at 5.7 s on the corrected model (pelvis 8.55 kg + unitree_ros wrists; each alone completes)
 name: beyond_mimic/100_181_xyibyijj
 robot: h2_bm
 family: h2_fw
