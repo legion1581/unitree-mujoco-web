@@ -128,9 +128,16 @@ def main():
     for d in sorted(os.listdir(os.path.join(pol, "arm_walk"))):
         f = os.path.join("arm_walk", d, "actor_1.onnx")
         if os.path.isfile(os.path.join(pol, f)) and net(f) != net(pw_net):
+            # The firmware loads only the shipped checkpoint (2026-05-11). 04-09 and 05-09 were trained with non-zero
+            # gait-command inputs (their first-layer weights on those 4 columns are trained; 05-11 / 05-18 keep the
+            # untouched init), but the firmware feeds 0 there (observation scale 0): 04-09 leans 17-26 deg and drifts
+            # even standing (web, 2026-12-06) -> archived; 05-09 still walks within 6 deg.
+            ood = d.startswith("2026-04-09") or d.startswith("2026-05-09")
             pack(f"phase_walk/703_{d[:10]}_{d.split('_', 2)[-1].rstrip('_')}", 703, "phase_walk", net(f), "PhaseWalk",
-                 f"unreferenced checkpoint {d} under the shipped config", pw,
-                 extra={"phase_start": d.startswith("2026-04-09")} if d.startswith("2026-04-09") else None)
+                 f"unreferenced checkpoint {d} under the shipped config"
+                 + ("; trained with gait-command inputs the firmware zeroes" if ood else ""), pw,
+                 extra={"phase_start": d.startswith("2026-04-09")} if d.startswith("2026-04-09") else None,
+                 runnable=not d.startswith("2026-04-09"))
 
     # ---- 515 HumanTeleop, no teleop stream (bench capture t515: the stock scheduler has no transition into 515; the
     # h2vm bench added 601 -> 515 in a patched copy of the binary). Without rt/fsm/teleop/cmd the firmware encodes the
@@ -181,8 +188,10 @@ def main():
                                     ("protection/2_protection", 2, "fsm_protection.yaml", "protection")):
         pc = yload(os.path.join(a.src, "fsm", source))
         pack(name, fsm, "pose", pose_net, kind.replace("_", " ").title(),
-             f"firmware measured-pose transition over {pc['total_time']} s, then hold", pc,
-             extra={"pose": {"kind": kind, "total_time": pc["total_time"]}}, step_dt=pc["control_dt"])
+             f"firmware measured-pose transition over {pc['total_time']} s, then hold (no balance: runs on the hoist)",
+             pc, extra={"pose": {"kind": kind, "total_time": pc["total_time"]}}, step_dt=pc["control_dt"],
+             actions=[{"group": "Sit", "items": [{"combo": "Start", "label": "hip-pitch lock on / off (after the sit-down)"}]}]
+             if kind == "sit" else None)
 
     ready_q = [-0.1301, -0.0054, 0.0557, 0.2063, 0.0042, 0.5221,
                -0.1307, 0.0083, -0.0524, 0.2066, -0.0042, 0.5224, 0.0008, 0.0013, -0.0004,
@@ -273,18 +282,25 @@ def main():
          extra={"playback": {"stance": "stance", "stance_net": "stance", "stance_mask_root_pos": True,
                              "motions": m2motions}}, actions=[{"group": "Public dances", "items": items}])
 
-    # ---- 502 HumanMimic fight library (fsm_inbox_config: "502=KHumanMimic"): every active offline trajectory with an API id ----
+    # ---- 502 HumanMimic fight library (fsm_inbox_config: "502=KHumanMimic") ----
+    # offline_trajs rows are [fps, rot_detect, cool_time_s, api]. Idle (no clip) is NOT a clip replay: the firmware runs
+    # `punch_adapt_walk` (h2p_punch_free_walk_decoder, cmd 76 = vq_walk's last latent + the stick velocity rotated by
+    # twist_dir_offset (25 deg) with init_lin_command_bias, zero position error and an identity rotation), i.e. a
+    # stick-driven omni-walker in the guard stance (lambda#4 of initializeNetAndFunc, 0x24cb20). Clips use punch_base.
+    # Stock remote: L2+Down -> front_get_down (api 201), L2+Up -> get up (front / back clip by lying side). The
+    # config's per-motion remote buttons are commented out ("OLD MOTIONS"); the web binds those legacy single-press
+    # combos (R1/R2 + d-pad / Select) so a pad can trigger the motions, the double-click ones stay API-only.
     hm = yload(os.path.join(pol, "human_mimic", "fsm_human_mimic_config.yaml"))
-    fight_files = {"stance": traj(hm["default_traj_name"])}
-    fight_buttons = {}
-    for row in hm.get("motion_string_map", []):
-        for path, buttons in row.items():
-            if path.startswith("../"):
-                parts = [button_name[b] for b in buttons if b in button_name]
-                mods = [b for b in ("R1", "R2", "L1", "L2") if b in parts]
-                keys = [b for b in parts if b not in mods]
-                fight_buttons[path] = "+".join(mods + keys)
-    fight_motions, fight_items = [], []
+    fight_files = {"stance": traj(hm["default_traj_name"]),
+                   "getup_front": traj(hm["front_get_up_traj_name"]), "getup_back": traj(hm["back_get_up_traj_name"])}
+    fight_groups = [  # (group, apis); categories from the clips (bench-free: clip length / travel, cooldown class)
+        ("Hand strikes", [0, 1, 2, 3]), ("Kicks", [20, 21, 22, 23]), ("Power strikes", [40, 41]),
+        ("Dodges", [60, 61, 62, 63, 64]), ("Taunts", [80, 81, 82]), ("Floor", [201])]
+    legacy_combo = {0: "R1+Up", 1: "R1+Left", 2: "R1+Right", 3: "R1+Down", 20: "R2+Up", 21: "R2+Left",
+                    22: "R2+Right", 23: "R2+Down", 40: "R1+Select", 41: "R2+Select", 201: "L2+Down"}
+    legacy_double = {60: "double Up", 61: "double Left", 62: "double Right", 63: "double Down", 81: "double B",
+                     82: "double A"}
+    fight_motions, by_api = [], {}
     for row in hm["offline_trajs"]:
         for path, params in row.items():
             if path == hm["default_traj_name"] or len(params) < 4 or not isinstance(params[3], int): continue
@@ -292,16 +308,36 @@ def main():
             api = params[3]
             fight_files[role] = traj(path)
             motion = {"file": role, "api": api, "fps": params[0], "mask_root_pos": True}
-            if path in fight_buttons: motion["combo"] = fight_buttons[path]
+            if api in legacy_combo: motion["combo"] = legacy_combo[api]
+            if api == 201: motion["down"] = True          # ends lying face down: hold it until L2+Up
             fight_motions.append(motion)
-            label = os.path.splitext(os.path.basename(path))[0]
-            fight_items.append({"combo": f"api:{api}", "label": f"{api}: {label}"})
+            by_api[api] = (os.path.splitext(os.path.basename(path))[0].replace("vq_", ""), params[2])
+    fight_actions = []
+    for group, apis in fight_groups:
+        items = []
+        for api in apis:
+            if api not in by_api: continue
+            clip, cool = by_api[api]
+            how = legacy_combo.get(api) or legacy_double.get(api, "API only")
+            items.append({"combo": legacy_combo.get(api, f"api:{api}"),
+                          "label": f"{api} · {how}" + (f" · {cool} s cooldown" if cool else "") + f" · {clip}"})
+        fight_actions.append({"group": group, "items": items})
+    fight_actions[-1]["items"].append({"combo": "L2+Up", "label": "get up (front / back by lying side) · L2+Up"})
     pack("human_mimic/502_fight_library", 502, "mimic_playback",
          net("../policies/human_mimic/2025-12-25_22-03-39_punch_sz_mask_pos_4gpu_decoder.mnn"), "HumanMimic",
-         f"boxing guard plus {len(fight_motions)} API-addressable fight motions (stock scheduler blocks 502)", hm,
-         files=fight_files, extra={"playback": {"stance": "stance", "stance_mask_root_pos": True,
-                                                "motions": fight_motions}},
-         actions=[{"group": "Fight motions (API)", "items": fight_items}])
+         f"guard-stance free walk (sticks) plus {len(fight_motions)} fight motions (stock scheduler blocks 502)", hm,
+         aux={"free_walk": net("../policies/human_mimic/h2p_punch_free_walk_decoder.mnn")},
+         files=fight_files, extra={"playback": {
+             "stance": "stance",
+             "idle_walk": {"net": "free_walk", "rot_deg": hm["twist_dir_offset"],
+                           "bias": hm["init_lin_command_bias"] + [hm["init_ang_command_bias"]],
+                           "max": [float(v) for v in hm["loco_params"][0][0]], "min_vx": hm["min_linx_v"],
+                           "cutoff_hz": hm["remote_command_cut_off_frequency"], "step": hm["twist_decay_step"],
+                           "min_v": list(hm["min_valid_lin_vel"]), "min_w": hm["min_valid_ang_vel"],
+                           "offset": list(hm["joint_offset_at_adapt_walk"])},
+             "getup": {"front": "getup_front", "back": "getup_back", "combo": "L2+Up", "fps": 50},
+             "motions": fight_motions}},
+         actions=fight_actions)
 
     # ---- 1100 Inbox: each stage is independently selectable, and box-up hands back to HybridWalk ----
     ic = yload(os.path.join(pol, "inbox", "fsm_inbox_config.yaml"))

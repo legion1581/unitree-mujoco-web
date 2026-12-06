@@ -1,4 +1,4 @@
-# H2 FSM 502 HumanMimic: boxing guard plus 19 API-addressable fight motions (stock scheduler blocks 502)
+# H2 FSM 502 HumanMimic: guard-stance free walk (sticks) plus 19 fight motions (stock scheduler blocks 502)
 name: human_mimic/502_fight_library
 robot: h2
 family: h2_fw
@@ -128,7 +128,9 @@ h2:
     joint_offset_at_adapt_walk: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0,
       0.0, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     mask_wrist: true
-  aux_files: {stance: assets/policies/h2/offline_trajectories/punch3/vq_walk.csv, m0: assets/policies/h2/offline_trajectories/punch3/vq_Take_007_skeleton_0_30hz_clip_115_150.csv,
+  aux_models: {free_walk: assets/policies/h2/human_mimic/h2p_punch_free_walk_decoder.onnx}
+  aux_files: {stance: assets/policies/h2/offline_trajectories/punch3/vq_walk.csv, getup_front: assets/policies/h2/offline_trajectories/punch3/vq_Take_061_skeleton_0_30hz_clip_115_215.csv,
+    getup_back: assets/policies/h2/offline_trajectories/punch3/vq_Take_067_skeleton_0_30hz_clip_155_285.csv, m0: assets/policies/h2/offline_trajectories/punch3/vq_Take_007_skeleton_0_30hz_clip_115_150.csv,
     m1: assets/policies/h2/offline_trajectories/punch3/vq_Take_007_skeleton_0_30hz_clip_190_225.csv, m2: assets/policies/h2/offline_trajectories/punch3/vq_Take_007_skeleton_0_30hz_clip_230_270.csv,
     m3: assets/policies/h2/offline_trajectories/punch3/vq_Take_007_skeleton_0_30hz_clip_320_365.csv, m4: assets/policies/h2/offline_trajectories/punch3/vq_Take_018_skeleton_0_30hz_clip_145_240.csv,
     m5: assets/policies/h2/offline_trajectories/punch3/vq_Take_018_skeleton_0_30hz_clip_370_480.csv, m6: assets/policies/h2/offline_trajectories/punch3/vq_Take_018_skeleton_0_30hz_clip_485_590.csv,
@@ -140,19 +142,31 @@ h2:
     m17: assets/policies/h2/offline_trajectories/punch3/vq_Take_090_skeleton_0_30hz_clip_120_205.csv, m18: assets/policies/h2/offline_trajectories/punch3/vq_Take_093_skeleton_0_30hz_clip_105_190.csv}
   playback:
     stance: stance
-    stance_mask_root_pos: true
+    idle_walk:
+      net: free_walk
+      rot_deg: 25
+      bias: [0.05, 0.0, -0.0]
+      max: [1.0, 0.8, 2.0]
+      min_vx: -1
+      cutoff_hz: 0.6
+      step: 0.025
+      min_v: [0.1, 0.1]
+      min_w: 0.1
+      offset: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    getup: {front: getup_front, back: getup_back, combo: L2+Up, fps: 50}
     motions:
-    - {file: m0, api: 0, fps: 50, mask_root_pos: true}
-    - {file: m1, api: 1, fps: 50, mask_root_pos: true}
-    - {file: m2, api: 2, fps: 50, mask_root_pos: true}
-    - {file: m3, api: 3, fps: 50, mask_root_pos: true}
-    - {file: m4, api: 20, fps: 50, mask_root_pos: true}
-    - {file: m5, api: 21, fps: 50, mask_root_pos: true}
-    - {file: m6, api: 22, fps: 50, mask_root_pos: true}
-    - {file: m7, api: 23, fps: 50, mask_root_pos: true}
-    - {file: m8, api: 40, fps: 50, mask_root_pos: true}
-    - {file: m9, api: 41, fps: 50, mask_root_pos: true}
-    - {file: m10, api: 201, fps: 50, mask_root_pos: true, combo: L2+Down}
+    - {file: m0, api: 0, fps: 50, mask_root_pos: true, combo: R1+Up}
+    - {file: m1, api: 1, fps: 50, mask_root_pos: true, combo: R1+Left}
+    - {file: m2, api: 2, fps: 50, mask_root_pos: true, combo: R1+Right}
+    - {file: m3, api: 3, fps: 50, mask_root_pos: true, combo: R1+Down}
+    - {file: m4, api: 20, fps: 50, mask_root_pos: true, combo: R2+Up}
+    - {file: m5, api: 21, fps: 50, mask_root_pos: true, combo: R2+Left}
+    - {file: m6, api: 22, fps: 50, mask_root_pos: true, combo: R2+Right}
+    - {file: m7, api: 23, fps: 50, mask_root_pos: true, combo: R2+Down}
+    - {file: m8, api: 40, fps: 50, mask_root_pos: true, combo: R1+Select}
+    - {file: m9, api: 41, fps: 50, mask_root_pos: true, combo: R2+Select}
+    - {file: m10, api: 201, fps: 50, mask_root_pos: true, combo: L2+Down, down: true}
     - {file: m11, api: 60, fps: 50, mask_root_pos: true}
     - {file: m12, api: 61, fps: 50, mask_root_pos: true}
     - {file: m13, api: 62, fps: 50, mask_root_pos: true}
@@ -163,24 +177,35 @@ h2:
     - {file: m18, api: 82, fps: 50, mask_root_pos: true}
 control_ui:
   actions:
-  - group: Fight motions (API)
+  - group: Hand strikes
     items:
-    - {combo: 'api:0', label: '0: vq_Take_007_skeleton_0_30hz_clip_115_150'}
-    - {combo: 'api:1', label: '1: vq_Take_007_skeleton_0_30hz_clip_190_225'}
-    - {combo: 'api:2', label: '2: vq_Take_007_skeleton_0_30hz_clip_230_270'}
-    - {combo: 'api:3', label: '3: vq_Take_007_skeleton_0_30hz_clip_320_365'}
-    - {combo: 'api:20', label: '20: vq_Take_018_skeleton_0_30hz_clip_145_240'}
-    - {combo: 'api:21', label: '21: vq_Take_018_skeleton_0_30hz_clip_370_480'}
-    - {combo: 'api:22', label: '22: vq_Take_018_skeleton_0_30hz_clip_485_590'}
-    - {combo: 'api:23', label: '23: vq_Take_020_skeleton_0_30hz_clip_775_860'}
-    - {combo: 'api:40', label: '40: vq_Take_026_skeleton_0_30hz_clip_427_540'}
-    - {combo: 'api:41', label: '41: vq_Take_042_skeleton_0_30hz_clip_165_265'}
-    - {combo: 'api:201', label: '201: vq_Take_061_front_get_down'}
-    - {combo: 'api:60', label: '60: vq_Take_035_skeleton_0_30hz_clip_240_290'}
-    - {combo: 'api:61', label: '61: vq_Take_051_skeleton_0_30hz_clip_385_420'}
-    - {combo: 'api:62', label: '62: vq_Take_051_skeleton_0_30hz_clip_480_525'}
-    - {combo: 'api:63', label: '63: vq_Take_051_skeleton_0_30hz_clip_440_475'}
-    - {combo: 'api:64', label: '64: vq_Take_057_skeleton_0_30hz_clip_115_145'}
-    - {combo: 'api:80', label: '80: vq_Take_094_skeleton_0_30hz_clip_140_293'}
-    - {combo: 'api:81', label: '81: vq_Take_090_skeleton_0_30hz_clip_120_205'}
-    - {combo: 'api:82', label: '82: vq_Take_093_skeleton_0_30hz_clip_105_190'}
+    - {combo: R1+Up, label: "0 \xB7 R1+Up \xB7 Take_007_skeleton_0_30hz_clip_115_150"}
+    - {combo: R1+Left, label: "1 \xB7 R1+Left \xB7 Take_007_skeleton_0_30hz_clip_190_225"}
+    - {combo: R1+Right, label: "2 \xB7 R1+Right \xB7 Take_007_skeleton_0_30hz_clip_230_270"}
+    - {combo: R1+Down, label: "3 \xB7 R1+Down \xB7 Take_007_skeleton_0_30hz_clip_320_365"}
+  - group: Kicks
+    items:
+    - {combo: R2+Up, label: "20 \xB7 R2+Up \xB7 30 s cooldown \xB7 Take_018_skeleton_0_30hz_clip_145_240"}
+    - {combo: R2+Left, label: "21 \xB7 R2+Left \xB7 30 s cooldown \xB7 Take_018_skeleton_0_30hz_clip_370_480"}
+    - {combo: R2+Right, label: "22 \xB7 R2+Right \xB7 30 s cooldown \xB7 Take_018_skeleton_0_30hz_clip_485_590"}
+    - {combo: R2+Down, label: "23 \xB7 R2+Down \xB7 30 s cooldown \xB7 Take_020_skeleton_0_30hz_clip_775_860"}
+  - group: Power strikes
+    items:
+    - {combo: R1+Select, label: "40 \xB7 R1+Select \xB7 40 s cooldown \xB7 Take_026_skeleton_0_30hz_clip_427_540"}
+    - {combo: R2+Select, label: "41 \xB7 R2+Select \xB7 40 s cooldown \xB7 Take_042_skeleton_0_30hz_clip_165_265"}
+  - group: Dodges
+    items:
+    - {combo: 'api:60', label: "60 \xB7 double Up \xB7 Take_035_skeleton_0_30hz_clip_240_290"}
+    - {combo: 'api:61', label: "61 \xB7 double Left \xB7 Take_051_skeleton_0_30hz_clip_385_420"}
+    - {combo: 'api:62', label: "62 \xB7 double Right \xB7 Take_051_skeleton_0_30hz_clip_480_525"}
+    - {combo: 'api:63', label: "63 \xB7 double Down \xB7 Take_051_skeleton_0_30hz_clip_440_475"}
+    - {combo: 'api:64', label: "64 \xB7 API only \xB7 Take_057_skeleton_0_30hz_clip_115_145"}
+  - group: Taunts
+    items:
+    - {combo: 'api:80', label: "80 \xB7 API only \xB7 Take_094_skeleton_0_30hz_clip_140_293"}
+    - {combo: 'api:81', label: "81 \xB7 double B \xB7 Take_090_skeleton_0_30hz_clip_120_205"}
+    - {combo: 'api:82', label: "82 \xB7 double A \xB7 Take_093_skeleton_0_30hz_clip_105_190"}
+  - group: Floor
+    items:
+    - {combo: L2+Down, label: "201 \xB7 L2+Down \xB7 Take_061_front_get_down"}
+    - {combo: L2+Up, label: "get up (front / back by lying side) \xB7 L2+Up"}

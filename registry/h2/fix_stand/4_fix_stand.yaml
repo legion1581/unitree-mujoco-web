@@ -1,4 +1,4 @@
-# H2 FSM 4 Fix Stand: firmware measured-pose transition over 3.0 s, then hold
+# H2 FSM 4 Fix Stand: firmware measured-pose transition over 3.0 s, then hold (no balance: runs on the hoist)
 name: fix_stand/4_fix_stand
 robot: h2
 family: h2_fw

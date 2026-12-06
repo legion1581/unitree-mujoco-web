@@ -398,6 +398,12 @@ class SimWorker {
         ? (fam(this.robot) === "g1" ? 0.78 : getSpec(this.robot).fall_height + 0.3)
         : this.eng.qpos[this.driver.bqp + 2];
       post({ t: "ready" });
+      if (this.driver.hoistHold && !this.hoistOn) {
+        // non-balancing pose FSMs (H2 2 / 3 / 4 / 1101: open-loop joint PD) are gantry states on the robot too —
+        // engage the hoist instead of letting them topple
+        this.hoistOn = true;
+        post({ t: "toast", msg: `${entry.name}: pose state without balance control — runs on the hoist, like the gantry on the robot` });
+      }
     } catch (e) {
       console.error(e);
       post({ t: "error", msg: `failed to load ${entry.name}: ${e}` });

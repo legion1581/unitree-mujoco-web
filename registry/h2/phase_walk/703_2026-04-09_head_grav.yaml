@@ -1,4 +1,4 @@
-# H2 FSM 703 PhaseWalk: unreferenced checkpoint 2026-04-09_20-39-16_head_grav under the shipped config
+# H2 FSM 703 PhaseWalk: unreferenced checkpoint 2026-04-09_20-39-16_head_grav under the shipped config; trained with gait-command inputs the firmware zeroes
 name: phase_walk/703_2026-04-09_head_grav
 robot: h2
 family: h2_fw

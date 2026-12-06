@@ -522,9 +522,18 @@ export class H2TrajLocoDriver extends H2MimicBase {
 interface PlaybackMotion {
   file: string; net?: string; combo?: string; api?: number;
   start?: number; end?: number; fps?: number; mask_root_pos?: boolean;
+  /** the clip ends on the floor (502 front_get_down): hold its last row until the get-up combo */
+  down?: boolean;
+}
+/** 502 idle: the stick-driven free-walk decoder instead of a clip replay (lambda#4 of initializeNetAndFunc) */
+interface IdleWalkCfg {
+  net: string; rot_deg: number; bias: number[]; max: number[]; min_vx: number;
+  cutoff_hz: number; step: number; min_v: number[]; min_w: number; offset: number[];
 }
 interface PlaybackCfg {
   stance?: string; stance_net?: string; stance_mask_root_pos?: boolean;
+  idle_walk?: IdleWalkCfg;
+  getup?: { front: string; back: string; combo: string; fps?: number };
   motions: PlaybackMotion[]; auto_play?: boolean; done_on_end?: boolean; maneuver?: boolean;
 }
 
@@ -540,22 +549,46 @@ export class H2MimicPlaybackDriver extends H2MimicBase {
   private pending: number | null = null;
   private q0 = new Float64Array(31);
   private head = [0, 0];
+  // idle free walk (502): filtered / ramped stick command, shoulder offset ramp
+  private lp = [0, 0, 0];
+  private vel = [0, 0, 0];
+  private offs = 0;
+  private lying = false;           // a `down` clip finished: hold its last row until get-up
+  private downAt = 0;              // tick the robot reached the floor (get-up allowed 2 s later)
+  private tick = 0;
+  private getupMotions: PlaybackMotion[] = [];
 
   constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, nets: Nets, files: Record<string, Traj>) {
     super(cfg, spec, eng, nets, files);
     this.p = this.h.playback as PlaybackCfg;
     this.maneuver = !!this.p.maneuver;
+    const w = this.p.idle_walk;
+    if (w) {
+      this.needsCommand = true;
+      this.velRange = [w.min_vx, w.max[0], -w.max[1], w.max[1], -w.max[2], w.max[2]];
+    }
+    if (this.p.getup) {
+      const g = this.p.getup;
+      this.getupMotions = [g.front, g.back].map((file) => ({ file, fps: g.fps ?? 50, mask_root_pos: true }));
+    }
   }
 
   override remoteCombos(): string[] {
-    return [...new Set(this.p.motions.flatMap((m) => [...(m.combo ? [m.combo] : []),
-      ...(m.api !== undefined ? [`api:${m.api}`] : [])]))];
+    return [...new Set([...this.p.motions.flatMap((m) => [...(m.combo ? [m.combo] : []),
+      ...(m.api !== undefined ? [`api:${m.api}`] : [])]), ...(this.p.getup ? [this.p.getup.combo] : [])])];
   }
 
   override remote(combo: string) {
+    if (this.p.getup && combo === this.p.getup.combo) {
+      // firmware: only once the robot has been on the floor for 2 s; the clip by lying side (gravity x < 0 = back)
+      if (this.lying && this.tick - this.downAt >= 100) this.pending = this.gravity()[0] < 0 ? -3 : -2;
+      return;
+    }
     const i = this.p.motions.findIndex((m) => m.combo === combo || (m.api !== undefined && combo === `api:${m.api}`));
-    if (i >= 0 && !this.playing) this.pending = i;
+    if (i >= 0 && !this.playing && !this.lying) this.pending = i;
   }
+
+  private motion(i: number): PlaybackMotion { return i <= -2 ? this.getupMotions[-2 - i] : this.p.motions[i]; }
 
   override reset() {
     super.reset();
@@ -563,6 +596,7 @@ export class H2MimicPlaybackDriver extends H2MimicBase {
     this.hist = []; this.last.fill(0); this.done = false;
     this.current = this.p.stance ? -1 : 0;
     this.playing = !this.p.stance; this.initialized = false; this.pending = null;
+    this.lp = [0, 0, 0]; this.vel = [0, 0, 0]; this.offs = 0; this.lying = false; this.tick = 0;
   }
 
   private motionRows(m: PlaybackMotion): [number, number] {
@@ -573,7 +607,7 @@ export class H2MimicPlaybackDriver extends H2MimicBase {
   }
 
   private selectMotion(i: number) {
-    const m = this.p.motions[i];
+    const m = this.motion(i);
     this.current = i; this.k = this.motionRows(m)[0]; this.playing = true;
     this.q0 = Float64Array.from(this.readQ()[0]);
     this.head = [this.q0[29], this.q0[30]];
@@ -588,13 +622,46 @@ export class H2MimicPlaybackDriver extends H2MimicBase {
     this.recordAlign(this.row(t, 0));
   }
 
-  async step(): Promise<Float64Array> {
+  /** 502 idle: free-walk decoder on cmd 76 = [latent of the default traj's last row (64), rotated stick velocity +
+   * bias (3), position error 0 (3), identity rotation 1 0 0 1 0 0 (6)]. Sticks: × loco_params, 0.6 Hz low-pass,
+   * ramp twist_decay_step per tick, below min_valid_* -> 0, vx ≥ min_linx_v. */
+  private async idleWalk(w: IdleWalkCfg, command: Command): Promise<Float64Array> {
+    const want = [clip(command[0], w.min_vx, w.max[0]), clip(command[1], -w.max[1], w.max[1]),
+      clip(command[2], -w.max[2], w.max[2])];
+    const a = 1 - Math.exp(-2 * Math.PI * w.cutoff_hz * 0.02);
+    for (let i = 0; i < 3; i++) {
+      this.lp[i] += a * (want[i] - this.lp[i]);
+      this.vel[i] += clip(this.lp[i] - this.vel[i], -w.step, w.step);
+    }
+    let [vx, vy, wz] = this.vel;
+    if (Math.hypot(vx, vy) < Math.hypot(w.min_v[0], w.min_v[1]) && Math.abs(wz) < w.min_w &&
+        Math.hypot(...want) === 0) { vx = 0; vy = 0; wz = 0; }
+    const r = w.rot_deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    const t = this.files[this.p.stance!], last = this.row(t, t.nRows - 1);
+    const cmd = new Float32Array(76);
+    cmd.set(last.subarray(0, 64), 0);
+    cmd.set([f32(c * vx - s * vy + w.bias[0]), f32(s * vx + c * vy + (w.bias[1] ?? 0)), f32(wz + (w.bias[2] ?? 0))], 64);
+    cmd.set([1, 0, 0, 1, 0, 0], 70);
+    const act = await this.infer(this.nets[w.net] ?? this.nets.main, cmd);
+    const base = Float64Array.from(this.default);
+    for (const j of this.fixed) base[j] = this.q0[j];
+    const target = this.actTarget(act, base);
+    this.offs = Math.min(1, this.offs + 0.02);           // joint_offset_at_adapt_walk ramps in over 1 s
+    w.offset.forEach((o, j) => { if (o) target[j] += this.offs * o; });
+    return target;
+  }
+
+  async step(command: Command = [0, 0, 0]): Promise<Float64Array> {
+    this.tick++;
     if (!this.initialized) {
       this.initialized = true;
-      if (this.current < 0) this.selectStance(); else this.selectMotion(this.current);
+      if (this.current === -1) this.selectStance(); else this.selectMotion(this.current);
     }
-    if (this.pending !== null) { const i = this.pending; this.pending = null; this.selectMotion(i); }
-    const stance = this.current < 0, m = stance ? null : this.p.motions[this.current];
+    if (this.pending !== null) {
+      const i = this.pending; this.pending = null; this.lying = false; this.offs = 0; this.selectMotion(i);
+    }
+    if (this.current === -1 && this.p.idle_walk && !this.lying) return this.idleWalk(this.p.idle_walk, command);
+    const stance = this.current === -1, m = stance ? null : this.motion(this.current);
     const t = this.files[stance ? this.p.stance! : m!.file];
     const last = stance ? 0 : this.motionRows(m!)[1];
     this.k = Math.min(this.k, last);
@@ -624,7 +691,8 @@ export class H2MimicPlaybackDriver extends H2MimicBase {
       if (this.p.auto_play && this.current + 1 < this.p.motions.length) this.selectMotion(this.current + 1);
       else {
         this.playing = false; this.k = last;
-        if (this.p.done_on_end && this.current === this.p.motions.length - 1) this.done = true;
+        if (m?.down) { this.lying = true; this.downAt = this.tick; }      // stay on the floor, last row held
+        else if (this.p.done_on_end && this.current === this.p.motions.length - 1) this.done = true;
         else if (this.p.stance) this.selectStance();
       }
     }
@@ -906,13 +974,21 @@ interface PoseBlock {
   total_time: number; target?: number[]; kp?: number[]; kd?: number[];
 }
 
-/** Non-neural firmware states: smooth measured-pose → target transition, then hold. */
+/** Non-neural firmware states: smooth measured-pose → target transition, then hold. None of them balances (their
+ * Run() reads no IMU): open-loop joint PD, gantry states on the robot — the web runs them on the hoist.
+ *   2 Protection / 3 Sit (FsmProtection / FsmSit::Init): target 0 on every joint except hip pitch, knee, ankle pitch
+ *     (both legs) and, for Protection, elbow (both), shoulder roll / yaw (right = −left); kp 100 kd 5, ankles from
+ *     joint_kp/kd_ankle; smoothstep over total_time. Sit: after the transition START toggles the hip-pitch lock
+ *     (release: kp 0 on hips 0 / 6; lock: kp back, holding the current angle).
+ *   4 FixStand: smoothstep to default_joint_q (the firmware also ramps waist roll / pitch kp from 0; not here, see step).
+ *   1101 ReadyBox: bench-captured target / gains. */
 export class H2PoseDriver extends H2FwBase {
   hoistHold = true;
   private readonly p: PoseBlock;
   private q0 = new Float64Array(31);
   private pose = new Float64Array(31);
   private ticks = 0;
+  private hipLock = true;
 
   constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine) {
     super(cfg, spec, eng);
@@ -932,26 +1008,43 @@ export class H2PoseDriver extends H2FwBase {
     else if (c.default_joint_q) this.default.set(c.default_joint_q);
   }
 
+  override remoteCombos(): string[] { return this.p.kind === "sit" ? ["Start"] : []; }
+  override remote(combo: string) {
+    if (combo !== "Start" || this.p.kind !== "sit" || this.ticks * this.cfg.control.step_dt < this.p.total_time) return;
+    this.hipLock = !this.hipLock;
+    const q = this.readQ()[0];
+    for (const j of [0, 6]) {
+      this.kp[j] = this.hipLock ? 100 : 0;
+      if (this.hipLock) { this.pose[j] = q[j]; this.q0[j] = q[j]; }
+    }
+  }
+
   override reset() {
     super.reset();
     this.q0 = Float64Array.from(this.readQ()[0]); this.pose = Float64Array.from(this.default);
     const c = this.h.cfg as unknown as { hip_pitch_des?: number; knee_des?: number; ankle_pitch_des?: number;
       elbow_pitch_des?: number; shoulder_roll_des?: number; shuolder_yaw_des?: number };
     if (this.p.kind === "sit" || this.p.kind === "protection") {
+      this.pose.fill(0);                                   // Init memsets the target: every other joint goes to 0
       for (const j of [0, 6]) this.pose[j] = c.hip_pitch_des ?? this.pose[j];
       for (const j of [3, 9]) this.pose[j] = c.knee_des ?? this.pose[j];
       for (const j of [5, 11]) this.pose[j] = c.ankle_pitch_des ?? this.pose[j];
     }
     if (this.p.kind === "protection") {
       for (const j of [18, 25]) this.pose[j] = c.elbow_pitch_des ?? 0;
-      for (const j of [16, 23]) this.pose[j] = c.shoulder_roll_des ?? 0;
-      for (const j of [17, 24]) this.pose[j] = c.shuolder_yaw_des ?? 1.5;
+      this.pose[16] = c.shoulder_roll_des ?? 0; this.pose[23] = -this.pose[16];     // right = −left (Init, 0x23ddec)
+      this.pose[17] = c.shuolder_yaw_des ?? 1.5; this.pose[24] = -this.pose[17];
     }
+    this.hipLock = true;
+    if (this.p.kind === "sit") for (const j of [0, 6]) this.kp[j] = 100;
     this.ticks = 0; this.done = false;
   }
 
   async step(): Promise<Float64Array> {
-    const dt = this.cfg.control.step_dt, s = smooth(this.ticks * dt / this.p.total_time);
+    const dt = this.cfg.control.step_dt, r = this.ticks * dt / this.p.total_time, s = smooth(r);
+    // (FixStand ramps waist roll / pitch kp from 0 with t / total_time; on the robot the waist linkage is barely
+    // back-drivable, in the sim the joint is free and the hanging robot flails — kept at full kp here)
+    void r;
     const target = new Float64Array(31);
     for (let j = 0; j < 31; j++) target[j] = this.q0[j] + s * (this.pose[j] - this.q0[j]);
     this.lastAction = Float32Array.from(target);

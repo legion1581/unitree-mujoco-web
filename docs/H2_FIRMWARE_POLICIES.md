@@ -40,16 +40,16 @@ joint space.
 
 | id | state | stock reachability | in the web |
 |---|---|---|---|
-| 1 / 2 / 3 / 4 | Passive / Protection / Sit / FixStand | unconditional | 2, 3, 4 as pose packs (rigid hoist); Passive = the damping row 803 ends in |
+| 1 / 2 / 3 / 4 | Passive / Protection / Sit / FixStand | unconditional | 2, 3, 4 as pose packs (auto-hoist); Passive = the damping row 803 ends in |
 | 100 | BeyondMimic | blocked (`fsm_scheduler.yaml` `block`); 601 / 701 / 703 → 100 registered | 22 packs on the `h2_bm` model (1 archived), see below |
-| 502 | HumanMimic (fight library) | not registered + blocked | runnable pack |
+| 502 | HumanMimic (fight library) | not registered + blocked | runnable pack: stick-driven guard-stance walk + 19 motions |
 | 503 | HumanMimic2 (older public dances) | not registered + blocked | runnable pack |
 | 504 | TrajLoco | registered, no transition into it (only 504 → 803) | runnable pack |
 | 515 | HumanTeleop | registered, no transition into or out of it | runnable pack (no teleop stream) |
 | 550 | HumanMimicGlobal | SetFsmId | runnable pack |
 | 601 | HybridWalk | SetFsmId / stand-up target | 4 packs |
 | 701 | WalkNew | SetFsmId | runnable pack |
-| 703 | PhaseWalk | SetFsmId | 4 packs |
+| 703 | PhaseWalk | SetFsmId | 3 packs (+1 archived) |
 | 802 / 803 | Getup / Liedown | SetFsmId | 2 + 2 packs |
 | 1100 / 1101 | Inbox / ReadyBox | SetFsmId | 3 packs + 1 |
 
@@ -63,7 +63,7 @@ registers neither 502 nor 503, the web runs both directly.
 | pack | notes |
 |---|---|
 | hybrid_walk/601_hybrid_walk (+3 unreferenced checkpoints) | ONNX, obs 6 × 78 oldest first `[gyro·0.25, gravity, cmd_lin·2, cmd_ang·0.25, q−def (23), dq·0.05, last act]`; 23 actions (legs, waist, shoulders, elbows), target = default + 0.25·act; command clamp (1, 1, 2), low-pass α 0.1. The three ORT sessions of the config (x / y / default) are one file. Steps only from ~0.5 m/s commands, as on the bench. |
-| phase_walk/703_phase_walk (+3) | ONNX, obs 6 × 76, 15 actions (legs + waist), arms moved to `phase_lock_arm_joint_q` and held. Command vx ∈ [−0.35, 1], vy ±1, wz ±2·(1 − \|vx\|/3), no ramp. START toggles the phase gait (4 gait-command + 2 phase slots, 0 until toggled); the 2026-04-09 checkpoint needs the phase gait on to walk. |
+| phase_walk/703_phase_walk (+2, 1 archived) | ONNX, obs 6 × 76, 15 actions (legs + waist), arms moved to `phase_lock_arm_joint_q` and held. Command vx ∈ [−0.35, 1], vy ±1, wz ±2·(1 − \|vx\|/3), no ramp. START toggles the phase gait (4 gait-command + 2 phase slots, 0 until toggled); the firmware loads only the shipped checkpoint (2026-05-11, = `703_phase_walk`). 04-09 and 05-09 were trained with non-zero gait-command inputs (their first-layer weights on those four columns are trained; 05-11 / 05-18 keep the untouched init) while the firmware always feeds 0 there: **04-09 is archived** (leans 17–26°, drifts and turns at zero command), 05-09 still walks (≤ 6°). |
 | walk_new/701_walk_new | MNN, obs 10 × 84 `[torso gyro, torso gravity, pelvis gyro, pelvis gravity, cmd 3, q−def 23, dq 23, last act 23]`, 10 frames, target = default + 0.25·act (binary loads `h2p_walk_new.yaml`). Follows the **remote sticks only** (SetVelocity is ignored): vx = ly·1.5 (back \|ly\|·1.3), vy = −lx·1.2, wz = −rx·2.3·(1 − 0.65·\|(vx, vy)\|/\|(1.5, 1.2)\|), no dead zone, no ramp — fitted to 4 digits on the bench. It falls on the bench only while the torso IMU was wrong; with both IMUs right the stock firmware walks. |
 | traj_loco/504_traj_loco | latent / path walker with a learned velocity estimator; 75-value mimic history + 163-value command (anchor latent 64 + 11 path points × 9: dx, dy, 0, heading rot6d, every 0.1 s, first point clipped to ±0.1 m). Sticks only, like 701. |
 
@@ -86,14 +86,47 @@ default + act on the 23 non-wrist joints, head kp 160 kd 4.
 |---|---|
 | human_mimic_global/550_public_dances | stance decoder while idle, public decoder for the four dances, API 402–405 (R1 + direction on the remote). |
 | human_mimic2/503_public_dances | the older public-dance FSM with its own stance (`mimic_base_2026`) and dance (`public_dance_0601.25k`) decoders. |
-| human_mimic/502_fight_library | boxing guard plus the 19 API-addressable fight motions of `fsm_human_mimic_config.yaml` (punch decoder). |
+| human_mimic/502_fight_library | see below |
 | inbox/1100_march_in_place, 1100_box_down, 1100_box_up | the Inbox stages as separate packs: one march cycle into the wide stance; fold into the shipping-box squat; rise from it and hand back to HybridWalk. |
+
+### 502 HumanMimic (fight library)
+
+`offline_trajs` rows are `[fps, rot_detect, cool_time_s, api]`. **Idle is not a clip replay**: with no clip running the
+firmware runs `punch_adapt_walk` (`h2p_punch_free_walk_decoder`, lambda #4 of `initializeNetAndFunc`, 0x24cb20) on a
+76-value command = the last latent row of `vq_walk.csv` (64) + the stick velocity rotated by `twist_dir_offset` (25°)
+plus `init_lin_command_bias` (0.05 m/s forward) + zero position error (3) + identity rotation (6). That is a stick-driven
+omni-walker in the bladed guard stance (sticks × `loco_params` (1, 0.8, 2), 0.6 Hz low-pass, ramp 0.025 per tick,
+`joint_offset_at_adapt_walk` +0.2 rad shoulder pitch). Motions use `punch_base` (cmd 73), aligned to the current root
+pose; after a clip the robot returns to the walker. The web port before 2026-12-07 replayed `vq_walk` through
+`punch_base`, which made the robot turn in place.
+
+Remote: the stock config binds only **L2+Down** (api 201, lie down face first) and **L2+Up** (get up, front / back clip
+by the lying side, after ≥ 2 s on the floor). The per-motion buttons are commented out in the config ("OLD MOTIONS");
+the pack binds those legacy single-press combos so a pad can trigger the moves; the double-click ones stay API-only.
+Button bits are the standard `xKeySwitch` layout (R1 b0, L1 b1, START b2, SELECT b3, R2 b4, L2 b5, A–Y b8–11, d-pad
+b12–15), confirmed by 550 (API 402–405 = R1 + direction).
+
+| group | api → combo |
+|---|---|
+| Hand strikes | 0 R1+Up · 1 R1+Left · 2 R1+Right · 3 R1+Down |
+| Kicks (30 s cooldown class) | 20 R2+Up · 21 R2+Left · 22 R2+Right · 23 R2+Down |
+| Power strikes (40 s class) | 40 R1+Select · 41 R2+Select (a 2.6 m lunge) |
+| Dodges | 60–63 (legacy: double Up / Left / Right / Down) · 64 — API only |
+| Taunts | 80 · 81 (legacy double B) · 82 (legacy double A) — API only |
+| Floor | 201 L2+Down · get up L2+Up |
+
+Cooldowns apply only to remote combos and only with `enable_cooling` (off by default; R1+A+L2 toggles it).
 
 ### Pose states
 
 `fix_stand/4_fix_stand` (3.0 s), `sit/3_sit` (5.0 s), `protection/2_protection` (5.0 s), `ready_box/1101_ready_box`
-(the shipping pose: bent elbows, head down): measured pose → firmware target, then hold. These do not balance, so the
-web hoist holds the robot rigidly while they run (`hoistHold`), as the gantry does on the bench.
+(the shipping pose: bent elbows, head down): measured pose → firmware target, then hold. Their `Run()` reads no IMU:
+open-loop joint PD, gantry states — on the floor the real robot topples too (FixStand's ankle kp 40 / 60 is far below
+the ~690 N·m/rad gravity stiffness). The web therefore **switches the hoist on** when one of them loads and holds the
+robot rigidly (`hoistHold`). Firmware details: Protection / Sit set every joint but hip pitch, knee, ankle pitch (and for
+Protection elbow, shoulder roll / yaw, right = −left) to 0, kp 100 kd 5, ankles 10 / 0.2, smoothstep over 5 s; Sit:
+after the sit-down START toggles the hip-pitch lock (kp 0 ↔ 100 holding the current angle). FixStand also ramps the
+waist roll / pitch kp from 0 — not reproduced: the sim's waist is freely back-drivable and the hanging robot flails.
 
 ### Teleop
 
@@ -175,4 +208,8 @@ afterwards; 502 plays all 19 fight motions and stands afterwards (tilt ≤ 5°).
 - 504 TrajLoco walks 6 % faster forward and 26 % faster sideways than the firmware for the same stick: the commanded
   path speeds match the firmware's, so the difference is in how the path is anchored to the estimator odometry.
 - BeyondMimic 155 (aerial) does not complete.
+- BeyondMimic heads follow the reference (as the firmware does); several clips hold head pitch ≈ +0.5 rad (≈ 30° down)
+  for most of the motion (123, 176–178). The 29-joint clips 204–209 have no head in the reference: held at 0.
+- 502's stick law (low-pass, ramp, dead band) is the config's parameters applied in the obvious order, not traced tick by
+  tick; the 1101 target is the bench capture (static RE suggests the in-box crouch row of `h2_box_down_raw.csv`).
 - The h2vm bench plant still uses the zero-armature model, so the stock firmware's BeyondMimic falls there.

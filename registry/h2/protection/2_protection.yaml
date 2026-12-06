@@ -1,4 +1,4 @@
-# H2 FSM 2 Protection: firmware measured-pose transition over 5.0 s, then hold
+# H2 FSM 2 Protection: firmware measured-pose transition over 5.0 s, then hold (no balance: runs on the hoist)
 name: protection/2_protection
 robot: h2
 family: h2_fw

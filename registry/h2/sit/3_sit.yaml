@@ -1,4 +1,4 @@
-# H2 FSM 3 Sit: firmware measured-pose transition over 5.0 s, then hold
+# H2 FSM 3 Sit: firmware measured-pose transition over 5.0 s, then hold (no balance: runs on the hoist)
 name: sit/3_sit
 robot: h2
 family: h2_fw
@@ -13,4 +13,7 @@ h2:
     knee_des: 1.0, ankle_pitch_des: 0.0, total_time: 5.0}
   pose: {kind: sit, total_time: 5.0}
 control_ui:
-  actions: []
+  actions:
+  - group: Sit
+    items:
+    - {combo: Start, label: hip-pitch lock on / off (after the sit-down)}
