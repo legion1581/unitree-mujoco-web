@@ -6,7 +6,8 @@
  * colourways from the product photos: R1 = glossy white shell with navy
  * accents, mirrored orange visor lens and gunmetal hands; Go2 = light-grey matte body with
  * brushed-aluminium motor housings and black face / feet; AS2 = blue-grey anodised shell, polished aluminium
- * drums and calves, black LiDAR and rubber feet. Robots without a
+ * drums and calves, black LiDAR and rubber feet; H2 = satin pearl-silver shell, black waist / hips / ankles / feet /
+ * hands, pearl face with painted eyes. Robots without a
  * palette (G1) render the model's own rgba.
  *
  * Where a real colour boundary falls inside a single mesh (the R1 head carries
@@ -29,6 +30,7 @@ export type Finish =
   | "metal"      // brushed aluminium motor housings
   | "gunmetal"   // dark metallic hands / linkages
   | "anodised"   // bead-blasted anodised aluminium shell (AS2)
+  | "pearl"      // satin pearl-silver metallic shell (H2)
   | "mirror";    // iridescent mirrored lens
 
 export interface Paint {
@@ -74,6 +76,7 @@ export const FINISH: Record<Finish, {
   metal:    { roughness: 0.42, metalness: 0.9,  clearcoat: 0.0,  clearcoatRoughness: 0.3 },
   gunmetal: { roughness: 0.38, metalness: 0.6,  clearcoat: 0.3,  clearcoatRoughness: 0.3 },
   anodised: { roughness: 0.5,  metalness: 0.35, clearcoat: 0.15, clearcoatRoughness: 0.4 },
+  pearl:    { roughness: 0.42, metalness: 0.35, clearcoat: 0.35, clearcoatRoughness: 0.3 },
   mirror:   { roughness: 0.08, metalness: 0.6,  clearcoat: 1.0,  clearcoatRoughness: 0.03,
               iridescence: 1.0, iridescenceIOR: 1.8, iridescenceThicknessRange: [300, 520] },
 };
@@ -277,11 +280,52 @@ const AS2_RULES: Rule[] = [
   { re: /^(FL|FR|RL|RR)_foot$/, paint: AS2_FOOT },
 ];
 
+// ---- H2 (official unitree.com/H2 renders and launch photos: satin pearl-silver shell over head, torso, pelvis, arms,
+// thighs and shins; black waist band, hip-joint housings, ankles, feet and hands; a lighter warm-pearl bionic face
+// with dark eyes) --------------------------------------------------------------------------------------------------
+const H2_SILVER: Paint = { color: 0xa2a6ad, finish: "pearl" };      // shell (#d4d6da lit … #9a9ea5 shade in photos)
+const H2_FACE: Paint = { color: 0xebe7ea, finish: "pearl" };        // bionic face, slightly warm / lilac pearl
+const H2_EYE: Paint = { color: 0x1b1c21, finish: "gloss" };          // eyes
+const H2_BLACK: Paint = { color: 0x1d1e21, finish: "satin" };       // waist band, hip housings, ankle links
+const H2_HAND: Paint = { color: 0x202124, finish: "rubber" };       // black hands (glove-like)
+const H2_SHOE: Paint = { color: 0x18191c, finish: "rubber" };       // feet / soles
+
+/** head_yaw_link.stl frame: face toward +x, head spans z −0.086 … 0.117. The model's face is a smooth mannequin
+ * shell, so the eyes are painted on: two almond shapes at ear-disc height (as in the product photos) on the
+ * forward-facing surface. The raised ear discs (centre x 0.013, z 0.031, r 27 mm, |y| > 0.061) take the body
+ * silver, as on the robot. */
+const h2Eye = (y: number, z: number) => ((Math.abs(y) - 0.027) / 0.0135) ** 2 + ((z - 0.03) / 0.006) ** 2 < 1;
+const H2_HEAD_REGIONS: Region[] = [
+  { paint: H2_EYE, test: (x, y, z, nx) => nx > 0.35 && x > 0.05 && h2Eye(y, z) },
+  { paint: H2_SILVER, test: (x, y, z, nx, ny) => Math.abs(y) > 0.061 && Math.abs(ny) > 0.5 && Math.hypot(x - 0.013, z - 0.031) < 0.027 },
+];
+
+// black accent where the upper arm tucks under the shoulder cap
+const H2_SHOULDER_REGIONS: Region[] = [
+  { paint: H2_BLACK, test: (x, y, z) => z > -0.008 },
+];
+// black elbow actuator disc (separate CAD shell on the inner face)
+const H2_ELBOW_REGIONS: Region[] = [
+  { scope: "shell", paint: H2_BLACK, test: (x, y, z, nx, ny, nz, sx, sy) => y < -0.04 && sy < 0.025 && sx > 0.06 },
+  { paint: H2_BLACK, test: (x, y, z) => x < 0.03 && Math.hypot(x, z) < 0.041 },
+];
+const H2_RULES: Rule[] = [
+  { re: /^head_yaw$/, paint: H2_FACE, regions: H2_HEAD_REGIONS },
+  { re: /^shoulder_roll$/, paint: H2_SILVER, regions: H2_SHOULDER_REGIONS },
+  { re: /^elbow$/, paint: H2_SILVER, regions: H2_ELBOW_REGIONS },
+  { re: /^waist_(yaw|roll)$/, paint: H2_BLACK },
+  { re: /^hip_pitch$/, paint: H2_BLACK },
+  { re: /^ankle_roll$/, paint: H2_BLACK },
+  { re: /^ankle_pitch$/, paint: H2_SHOE },
+  { re: /^wrist_(pitch|yaw)$/, paint: H2_HAND },
+];
+
 const PALETTES: Record<string, Palette> = {
   r1: { rules: R1_RULES, fallback: R1_WHITE },
   r1_air: { rules: R1_AIR_RULES, fallback: R1_WHITE },
   go2: { rules: GO2_RULES, fallback: GO2_BODY },
   as2: { rules: AS2_RULES, fallback: AS2_SHELL },
+  h2: { rules: H2_RULES, fallback: H2_SILVER },
 };
 
 /** The palette for a robot (spec name), or null to keep the model rgba. */
@@ -290,6 +334,7 @@ function paletteFor(robot: string): Palette | null {
   if (robot.startsWith("r1")) return PALETTES.r1;     // r1, r1_air_edu (EDU body)
   if (robot.startsWith("go2")) return PALETTES.go2;
   if (robot.startsWith("as2")) return PALETTES.as2;
+  if (robot.startsWith("h2")) return PALETTES.h2;      // h2, h2_bm (same body)
   return null;
 }
 
