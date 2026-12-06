@@ -1,4 +1,4 @@
-# H2 FSM 100 BeyondMimic: API 129, embedded reference rows 150–431; H2-Plus-only checkpoint, not compatible with the standard H2 model
+# H2 FSM 100 BeyondMimic: API 129, embedded reference rows 150–431; archived: falls within ~1.5 s here and in the stock firmware on the bench
 name: beyond_mimic/100_129_s6m39du2
 robot: h2
 family: h2_fw

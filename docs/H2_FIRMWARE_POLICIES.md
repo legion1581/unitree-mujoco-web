@@ -6,7 +6,7 @@ decrypted firmware config verbatim under `h2.cfg`); registry `registry/h2/` (gen
 `assets/policies/h2/` (gitignored, from your own module tree).
 
     python3 scripts/import_h2_ai_sport.py --src <.../unitree/module/ai_sport>
-    node scripts/build-packs.mjs --robot h2          # -> policy-packs/h2-all.zip (24 packs, ~233 MB)
+    node scripts/build-packs.mjs --robot h2          # -> policy-packs/h2-all.zip (25 packs, ~251 MB)
 
 `--src` is the module directory holding `fsm/`, `policies/` and `offline_trajectories/`. FMX-wrapped configs are
 decrypted on the fly (`scripts/fmx.py`); `.mnn` nets are converted with `scripts/mnn_graph_to_onnx.py`, `.onnx` nets
@@ -25,6 +25,12 @@ the observation, command and joint targets from those captures and from the bina
 `HX::Fsm*` symbols; Ghidra / IDA decompiles). Web runs use `h2_webrun.py` (same metrics as `h2_benchsum.py` on a
 bench capture).
 
+The bench feeds both IMUs from the plant: basic_service publishes the MCU's double-IMU ("crotch") record as the pelvis
+IMU (rt/lowstate) and the main IMU record as the torso IMU (rt/secondary_imu), both checked against the plant to
+< 0.004 rad. States the stock scheduler cannot enter (100, 504, 515) were captured with bench-only edits that were
+undone afterwards: `fsm_scheduler.yaml` `block: []` for 100, and two retargeted `AddManualSwicth` immediates in a copy
+of `humanoid` (601 → 515, 703 → 504).
+
 Joint order everywhere is the firmware's motor order (31): left leg hip pitch, roll, yaw, knee, ankle **roll**, ankle
 **pitch**; right leg; waist yaw, roll, pitch; left arm shoulder pitch, roll, yaw, elbow, wrist roll, pitch, yaw; right
 arm; head pitch, yaw. The hips / knees are m107_v2 motors, the ankles and waist parallel linkages; the plant is the MJCF
@@ -35,11 +41,11 @@ joint space.
 | id | state | stock reachability | in the web |
 |---|---|---|---|
 | 1 / 2 / 3 / 4 | Passive / Protection / Sit / FixStand | unconditional | 2, 3, 4 as pose packs (rigid hoist); Passive = the damping row 803 ends in |
-| 100 | BeyondMimic | blocked (`fsm_scheduler.yaml` `block`) | archived, see below |
+| 100 | BeyondMimic | blocked (`fsm_scheduler.yaml` `block`); 601 / 701 / 703 → 100 registered | archived, see below |
 | 502 | HumanMimic (fight library) | not registered + blocked | runnable pack |
 | 503 | HumanMimic2 (older public dances) | not registered + blocked | runnable pack |
-| 504 | TrajLoco | registered, no transition | runnable pack |
-| 515 | HumanTeleop | registered, no transition | archived, see below |
+| 504 | TrajLoco | registered, no transition into it (only 504 → 803) | runnable pack |
+| 515 | HumanTeleop | registered, no transition into or out of it | runnable pack (no teleop stream) |
 | 550 | HumanMimicGlobal | SetFsmId | runnable pack |
 | 601 | HybridWalk | SetFsmId / stand-up target | 4 packs |
 | 701 | WalkNew | SetFsmId | runnable pack |
@@ -58,8 +64,8 @@ registers neither 502 nor 503, the web runs both directly.
 |---|---|
 | hybrid_walk/601_hybrid_walk (+3 unreferenced checkpoints) | ONNX, obs 6 × 78 oldest first `[gyro·0.25, gravity, cmd_lin·2, cmd_ang·0.25, q−def (23), dq·0.05, last act]`; 23 actions (legs, waist, shoulders, elbows), target = default + 0.25·act; command clamp (1, 1, 2), low-pass α 0.1. The three ORT sessions of the config (x / y / default) are one file. Steps only from ~0.5 m/s commands, as on the bench. |
 | phase_walk/703_phase_walk (+3) | ONNX, obs 6 × 76, 15 actions (legs + waist), arms moved to `phase_lock_arm_joint_q` and held. Command vx ∈ [−0.35, 1], vy ±1, wz ±2·(1 − \|vx\|/3), no ramp. START toggles the phase gait (4 gait-command + 2 phase slots, 0 until toggled); the 2026-04-09 checkpoint needs the phase gait on to walk. |
-| walk_new/701_walk_new | MNN, obs 10 × 84 with two IMU blocks (secondary / torso first, pelvis second). The stock binary hard-codes `h2p_walk_new.yaml`, an **H2 Plus** net; on the bench it falls after a few seconds, in the web it walks (~1.0 m/s). |
-| traj_loco/504_traj_loco | latent / path walker with a learned velocity estimator; 75-value mimic history + 163-value command. |
+| walk_new/701_walk_new | MNN, obs 10 × 84 `[torso gyro, torso gravity, pelvis gyro, pelvis gravity, cmd 3, q−def 23, dq 23, last act 23]`, 10 frames, target = default + 0.25·act (binary loads `h2p_walk_new.yaml`). Follows the **remote sticks only** (SetVelocity is ignored): vx = ly·1.5 (back \|ly\|·1.3), vy = −lx·1.2, wz = −rx·2.3·(1 − 0.65·\|(vx, vy)\|/\|(1.5, 1.2)\|), no dead zone, no ramp — fitted to 4 digits on the bench. It falls on the bench only while the torso IMU was wrong; with both IMUs right the stock firmware walks. |
+| traj_loco/504_traj_loco | latent / path walker with a learned velocity estimator; 75-value mimic history + 163-value command (anchor latent 64 + 11 path points × 9: dx, dy, 0, heading rot6d, every 0.1 s, first point clipped to ±0.1 m). Sticks only, like 701. |
 
 ### Floor transitions
 
@@ -89,20 +95,31 @@ default + act on the 23 non-wrist joints, head kp 160 kd 4.
 (the shipping pose: bent elbows, head down): measured pose → firmware target, then hold. These do not balance, so the
 web hoist holds the robot rigidly while they run (`hoistHold`), as the gantry does on the bench.
 
+### Teleop
+
+`teleop/515_teleop` is HumanTeleop with no teleop stream, which is what the robot does without a mocap / VR source
+(bench capture t515, tick-exact): the default trajectory (`default.csv`) is encoded once at entry into an
+L2-normalised 64-d latent (the pack carries the firmware's value); each tick the router returns 8 expert distances and
+the **nearest** expert decodes (expert 1 here, by a wide margin, so only it ships); the observation is the mimic core,
+the root-rotation term relative to the default trajectory's attitude. Head kp 30 / kd 1, wrists 0. It stands in place
+(firmware: 1.3 cm drift in 11 s; web: the same, upright).
+
 ## Archived (`runnable: false`)
 
-- **100 BeyondMimic** (23 checkpoints, API 120–209). Every metadata file and most names are H2 Plus (`*_H2P`); the
-  nets embed their reference motion (one call yields the reference at `time_step`). On the standard H2 body the
-  standing motions fall; API 120 (a get-up) ran once experimentally. Not reliable enough to ship; the driver stays in
-  `h2_fw.ts` (`H2BeyondDriver`).
-- **515 HumanTeleop** (`hs_moe8`, eight-expert decoder). It needs a stream of raw / SMPL reference frames encoded by
-  `TeleopMnnEncoder` (FSQ latent); that encoder path is not reproduced. Playing the zero latent with an identity root
-  task runs but drifts ~11 m and is not a valid stance. Driver `H2TeleopDriver` kept for future work.
+**100 BeyondMimic** (23 checkpoints, API 120–209). With FSM 100 unblocked on the bench and the motion chosen by
+`SetPunchApi {"data": [api]}` (a float vector; other payloads crash ai_sport) right after entry, the **stock firmware
+falls** within ~1–1.5 s on every API tried (120–130, 153; "torso orientation protection"), and the 29-joint clips
+204–209 kill ai_sport. Three observation families: 120–130 obs 148 (31 joints), 153–181 obs 326 (reference steps 0 /
+5 / 10 / 20, 23 actions), 204–209 obs 154 (29 joints). `H2BeyondDriver` reproduces the firmware observation (captures
+b123 / b153: one zero-obs reference query per reference step, then the real call; pelvis gyro and joint velocity
+unscaled; anchor = torso IMU vs reference body 7, yaw-aligned at the first tick). An offline replay of all 23 clips on
+this model falls the same way, also with 5× finer physics or the training-style armature (stiffness / (2π·10)²). The
+H2 Plus body is the H2 body plus hands (identical links, masses, limits), so a different model does not explain it.
 
 ## Web verification
 
-Production build (`npm run build` + `vite preview`), the final `h2-all.zip` imported into a fresh browser, 48 scripted
-runs covering all 24 runnable packs (`h2_webrun.py`, 2026-12-06), all passing. Walkers: 3 s at a 0.8 m/s command, body
+Production build (`npm run build` + `vite preview`), the final `h2-all.zip` imported into a fresh browser, scripted
+runs covering all 25 runnable packs (`h2_webrun.py`, 2026-12-06), all passing. Walkers: 3 s at a 0.8 m/s command, body
 velocity over the segment:
 
 | pack | vx (m/s) | end height / tilt |
@@ -113,7 +130,15 @@ velocity over the segment:
 | 504 traj_loco | 1.03 | 1.04 m, 0° |
 
 Bench reference for 601 with the same API command: 0.75 m/s (0.8 forward), 0.57 (0.8 sideways), 0.74 rad/s turn; 703:
-0.79 m/s forward.
+0.79 m/s forward. Stick-driven states, same sticks web / bench:
+
+| stick | 701 WalkNew | 504 TrajLoco |
+|---|---|---|
+| ly 0.5 | 0.92 / 0.89 m/s | 0.98 / 0.92 m/s |
+| ly 1.0 | 1.45 / 1.46 | 1.65 / 1.56 |
+| lx 0.5 | −0.54 / −0.56 | −0.72 / −0.57 |
+| rx 0.5 | −1.14 / −1.13 rad/s | −1.03 / −1.03 rad/s |
+| ly −0.6 | −0.79 / −0.88 | — |
 
 Other packs: 802 face-up and face-down rise to 1.03 m and hand over to 601; 803 face-up and face-down lie down (pelvis
 0.08 m) and go limp; 1100 march stays standing, box-down settles at 0.60 m, box-up rises and hands over to 601; the
@@ -122,7 +147,6 @@ afterwards; 502 plays all 19 fight motions and stands afterwards (tilt ≤ 5°).
 
 ## Open issues
 
-- 701 WalkNew is an H2 Plus network on the standard body; it walks in the web but falls on the bench.
-- BeyondMimic and Teleop: see Archived.
-- Bench: feeding the plant's torso IMU into the secondary-IMU record (`MCU_IMU2_TORSO=1`) makes the stock stand-up
-  fall, so the bench keeps mirroring the pelvis IMU there; 701's torso-IMU block is therefore pelvis data on the bench.
+- 504 TrajLoco walks 6 % faster forward and 26 % faster sideways than the firmware for the same stick: the commanded
+  path speeds match the firmware's, so the difference is in how the path is anchored to the estimator odometry.
+- BeyondMimic: see Archived.

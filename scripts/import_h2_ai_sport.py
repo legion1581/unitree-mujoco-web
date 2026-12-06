@@ -22,6 +22,18 @@ ASSET = "assets/policies/h2"
 REG = "registry/h2"
 SRC_TAG = "H2 OTA 1.0.3.1 ai_sport 2.5.4.88"
 
+# 515 HumanTeleop entry latent: the L2-normalised encoder output of default.csv the firmware feeds (bench capture t515)
+TELEOP_LATENT = [
+    -0.15376131, -0.011526146, 0.00090464263, 0.1795591, 0.043652643, -0.14152732, 0.089356907, 0.036013406,
+    -0.059482146, -0.14026752, -0.16782664, 0.26470035, -0.17910671, -0.093356594, 0.18984944, -0.10119651,
+    -0.078414693, -0.11173993, 0.035212647, 0.085410878, 0.12917519, 0.15285543, 0.1867197, -0.17382279,
+    -0.12596002, -0.15293056, -0.053355824, -0.10956198, -0.025778959, -0.066760354, 0.063621864, -0.10226922,
+    0.2404075, -0.2143725, 0.075906441, -0.072384618, -0.022213344, -0.11155001, 0.05247768, -0.21506159,
+    -0.085772924, -0.031397961, -0.21918289, 0.16034499, -0.056771219, -0.16600151, -0.068680838, -0.081602089,
+    -0.11549319, 0.11313156, -0.00019945618, -0.11085243, 0.012633554, 0.052051611, -0.042876661, -0.11932099,
+    -0.12164865, 0.093710423, 0.23829469, 0.10079806, 0.11789659, -0.16278119, 0.092763498, -0.019169426,
+]
+
 
 def read_cfg(path):
     raw = open(path, "rb").read()
@@ -115,18 +127,28 @@ def main():
                  f"unreferenced checkpoint {d} under the shipped config", pw,
                  extra={"phase_start": d.startswith("2026-04-09")} if d.startswith("2026-04-09") else None)
 
-    # ---- 515 Teleop MoE (the shipped default is static; no inbound transition exists in the stock scheduler) ----
+    # ---- 515 HumanTeleop, no teleop stream (bench capture t515: the stock scheduler has no transition into 515; the
+    # h2vm bench added 601 -> 515 in a patched copy of the binary). Without rt/fsm/teleop/cmd the firmware encodes the
+    # static default trajectory (default.csv) ONCE at entry: trajs_raw (2 x 56, robot-state independent) -> encoder ->
+    # L2-normalised 64-d latent (hypersphere); each tick the router returns 8 expert distances and the NEAREST expert
+    # (argmin) decodes. With this latent the router picks expert 1 by a wide margin (0.043 vs 0.234), so the pack ships
+    # the router + expert 1 only (the other seven experts are ~150 MB). TELEOP_LATENT = the normalised encoder output
+    # the firmware fed (cmd[0:64]), verbatim from the capture.
     tele = yload(os.path.join(pol, "teleop", "fsm_config.yaml"))
-    tele_main, tele_aux = None, {}
-    for row in tele["policy_files"]:
-        for role, (ref, _button) in row.items():
-            if role == "moe_expert0": tele_main = net(ref)
-            else: tele_aux[role.replace("moe_", "")] = net(ref)
-    pack("teleop/515_moe_stance", 515, "teleop_moe", tele_main, "Teleop MoE",
-         "archived: raw-trajectory encoder is not reproduced; zero-latent playback is not a valid static stance",
-         tele, aux=tele_aux, runnable=False)
+    tele_nets = {role.replace("moe_", ""): ref for row in tele["policy_files"] for role, (ref, _b) in row.items()}
+    dq = [float(v) for v in open(os.path.join(pol, "teleop", "default.csv")).readline().split(",")]
+    pack("teleop/515_teleop", 515, "teleop_moe", net(tele_nets["expert1"]), "HumanTeleop",
+         "no teleop stream: the default trajectory encoded at entry, nearest-expert MoE decoder; stands in place",
+         tele, aux={"router": net(tele_nets["router"])},
+         extra={"teleop": {"latent": TELEOP_LATENT, "experts": {"1": "main"},
+                           # default.csv root quaternion is x y z w -> w x y z
+                           "ref_quat": [dq[6], dq[3], dq[4], dq[5]]}})
 
-    # ---- 100 BeyondMimic API library (blocked by the stock scheduler, but self-contained embedded-motion nets) ----
+    # ---- 100 BeyondMimic API library: archived. h2vm bench 2026-12-06, FSM 100 unblocked in fsm_scheduler.yaml, motion
+    # chosen with SetPunchApi {"data": [api]} right after entry, correct torso IMU: the STOCK firmware falls within
+    # ~1-1.5 s ("torso orientation protection") on every API tried (120-130, 153), and 204-209 (29-joint nets) kill
+    # ai_sport. The web driver reproduces the firmware observation (captures b123 / b153), and an offline replay of all
+    # 23 clips on this model falls the same way (also with 5x finer physics or training-style armature). ----
     bc = yload(os.path.join(pol, "beyond_mimic", "fsm_cfg.yaml"))
     ba = yload(os.path.join(pol, "beyond_mimic", "api_id.yaml"))
     for row in ba["models"]:
@@ -142,7 +164,9 @@ def main():
             tag = stem.replace("policy.", "").replace("2025-12-", "")
             pack(f"beyond_mimic/100_{api_id}_{tag}", 100, "beyond_mimic",
                  net(f"../policies/beyond_mimic/{model_file}"), "BeyondMimic",
-                 f"API {api_id}, embedded reference rows {start}–{end}; H2-Plus-only checkpoint, not compatible with the standard H2 model", bc,
+                 f"API {api_id}, embedded reference rows {start}–{end}; archived: "
+                 + ("crashes the stock ai_sport (29-joint net)" if md.get("joint_names") and len(md["joint_names"]) == 29
+                    else "falls within ~1.5 s here and in the stock firmware on the bench"), bc,
                  extra={"next_policy": "traj_loco/504_traj_loco",
                         "beyond": {"metadata": md, "api_id": api_id, "start": start, "end": end,
                                    "ground_start": api_id == 120}}, runnable=False)
@@ -173,7 +197,8 @@ def main():
     # ---- 701 WalkNew (the shipped binary selects the H2-Plus 84-observation network) ----
     wn = yload(os.path.join(pol, "walk_new", "h2p_walk_new.yaml"))
     pack("walk_new/701_walk_new", 701, "walk_new", net(wn["model"]), "WalkNew",
-         "H2-Plus network selected by the stock binary: pelvis + torso IMU, 23 actions, 10-frame history", wn)
+         "remote-stick walker (the binary loads h2p_walk_new.yaml): torso + pelvis IMU, 10-frame history; bench match "
+         "0.92/0.89 m/s at half stick, 1.45/1.46 at full", wn)
 
     # ---- 504 TrajLoco (registered by the firmware, although its stock scheduler has no inbound transition) ----
     tc = yload(os.path.join(pol, "traj_loco", "fsm_config.yaml"))

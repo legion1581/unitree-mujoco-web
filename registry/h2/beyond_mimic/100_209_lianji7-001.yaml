@@ -1,4 +1,4 @@
-# H2 FSM 100 BeyondMimic: API 209, embedded reference rows 50–559; H2-Plus-only checkpoint, not compatible with the standard H2 model
+# H2 FSM 100 BeyondMimic: API 209, embedded reference rows 50–559; archived: crashes the stock ai_sport (29-joint net)
 name: beyond_mimic/100_209_lianji7-001
 robot: h2
 family: h2_fw

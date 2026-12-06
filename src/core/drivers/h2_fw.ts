@@ -21,9 +21,10 @@
  *               15 actions (legs + waist); the arms are moved to phase_lock_arm_joint_q and held, wrists 0, head 0.
  *               cmd: vx in [−0.35, 1], vy ±1, wz ±2 scaled by (1 − |vx| / yaw_sensitivity_coef 3); no ramp.
  *               Without the remote's Start toggle the gait / phase slots stay 0 (as captured).
- *  walk_new     701 dual-IMU 84-value walker; traj_loco 504 latent/path walker + velocity estimator.
+ *  walk_new     701 dual-IMU 84-value stick walker; traj_loco 504 latent/path stick walker + velocity estimator.
  *  mimic_playback  502/503/550/1100 clip libraries; getup 802 / liedown 803 floor transitions.
- *  beyond_mimic 100 embedded-reference API motions; teleop_moe 515 eight-expert static default.
+ *  beyond_mimic 100 embedded-reference API motions (archived: the stock firmware falls too); teleop_moe 515
+ *               HumanTeleop without a stream (default-trajectory latent, nearest-expert decoder).
  *  pose         2 Protection, 3 Sit, 4 FixStand, 1101 ReadyBox.
  */
 import { clip, matFromWxyz, matTVec } from "../math";
@@ -248,7 +249,7 @@ export class H2PhaseWalkDriver extends H2FwBase {
 
 // ---------------------------------------------------------------------------------------------- 701
 interface WalkNewCfg {
-  num_obs: number; memory_size: number; use_torso_imu: boolean; vel_range: number[];
+  num_obs: number; memory_size: number; use_torso_imu: boolean; vel_range: number[]; angular_coupling_strength: number;
   default_dof_pos: number[]; output_scale: number[]; action_scale: number; action_joint_idx: number[];
   kp: number[]; kd: number[];
 }
@@ -271,7 +272,8 @@ export class H2WalkNewDriver extends H2FwBase {
     this.frameLayout = [["torso_gyro", 3], ["torso_gravity", 3], ["pelvis_gyro", 3], ["pelvis_gravity", 3],
       ["cmd", 3], ["q-default", n], ["dq", n], ["last_action", n]];
     this.actJointNames = c.action_joint_idx.map((j) => this.names[j]);
-    this.velRange = c.vel_range;
+    const vr = c.vel_range;
+    this.velRange = [-vr[1], vr[1], -vr[3], vr[3], -vr[5], vr[5]];   // symmetric stick scale (backward: see frame)
   }
 
   override reset() {
@@ -285,7 +287,15 @@ export class H2WalkNewDriver extends H2FwBase {
     f.set(this.eng.sensorData("secondary_imu_gyro"), 0);
     f.set(matTVec(matFromWxyz(tq), [0, 0, -1]), 3);
     f.set(this.gyro(), 6); f.set(this.gravity(), 9);
-    for (let i = 0; i < 3; i++) f[12 + i] = clip(command[i], c.vel_range[2 * i], c.vel_range[2 * i + 1]);
+    // stick → command (bench captures r701 / r701b, remote on rt/wirelesscontroller; the loco-API SetVelocity is
+    // ignored by this state): vx = ly·vr[1] forward, |ly|·vr[0] backward; vy = −lx·vr[3]; wz = −rx·vr[5]·(1 − c·n),
+    // n = min(|(vx, vy)| / |(vr[1], vr[3])|, 1), c = angular_coupling_strength. No dead zone, no ramp. The web command
+    // is stick × the positive maxima (velRange), so the stick is recovered first.
+    const vr = c.vel_range, sx = clip(command[0] / vr[1], -1, 1), sy = clip(command[1] / vr[3], -1, 1);
+    const sw = clip(command[2] / vr[5], -1, 1);
+    const vx = sx >= 0 ? sx * vr[1] : -sx * vr[0], vy = sy * vr[3];
+    const cpl = Math.min(Math.hypot(vx, vy) / Math.hypot(vr[1], vr[3]), 1);
+    f[12] = vx; f[13] = vy; f[14] = f32(sw * vr[5] * (1 - c.angular_coupling_strength * cpl));
     c.action_joint_idx.forEach((j, k) => {
       f[15 + k] = q[j] - c.default_dof_pos[j]; f[15 + n + k] = dq[j];
     });
@@ -724,80 +734,110 @@ export class H2LiedownDriver extends H2MimicBase {
   }
 }
 
-/** 515 Teleop's eight-expert decoder, evaluated with the static default motion's zero latent and identity root task. */
+/** 515 HumanTeleop without a teleop stream, as the firmware runs it (bench capture t515, tick-exact): the default
+ * trajectory (default.csv) is encoded once at entry into an L2-normalised 64-d latent (config teleop.latent, the
+ * firmware's own value); cmd = [latent, root position error 0 (masked), root rotation error vs the default
+ * trajectory's root attitude (teleop.ref_quat, w x y z), yaw-aligned at entry]; the router returns one distance per
+ * expert and the NEAREST expert (argmin) decodes p_obs (10 × 75, the mimic frame) + cmd into 23 actions; target =
+ * default + act. Head kp 30 kd 1, wrists 0. Only the experts the router can pick for this latent ship (teleop.experts
+ * maps expert index → net role). */
 export class H2TeleopDriver extends H2MimicBase {
-  clipDriven = true;
+  private readonly t: { latent: number[]; ref_quat: number[]; experts: Record<string, string> };
+  private readonly refRow: Float32Array;
+  private expert = -1;
 
   constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, nets: Nets, files: Record<string, Traj>) {
     super(cfg, spec, eng, nets, files);
-    this.nets.expert0 = this.nets.main;
+    this.t = this.h.teleop as H2TeleopDriver["t"];
+    // a clip row in the mimic layout: latent 0..63, root position 64..66 (unused, masked), root quat w x y z 67..70
+    this.refRow = new Float32Array(71);
+    this.refRow.set(this.t.latent, 0); this.refRow.set(this.t.ref_quat, 67);
+    this.setHead(0, 30, 1);
   }
 
   override reset() {
-    super.reset(); this.gains();
-    this.hist = []; this.last.fill(0); this.done = false;
+    super.reset(); this.gains(30, 1);
+    this.hist = []; this.last.fill(0); this.done = false; this.expert = -1;
   }
 
   async step(): Promise<Float64Array> {
-    const f = this.mimicFrame();
-    if (!this.hist.length) this.hist = Array(this.stackDepth).fill(f);
-    this.hist.push(f); this.hist.shift();
-    const pObs = this.obsStack = stack(this.hist), cmd = new Float32Array(73);
-    cmd.set([1, 0, 0, 1, 0, 0], 67);
-    const logits = await this.nets.router.run({ obs: { data: cmd, dims: [1, 73] } });
-    const max = Math.max(...logits), exps = Array.from(logits, (x) => Math.exp(x - max));
-    const sum = exps.reduce((a, b) => a + b, 0), outputs: Float32Array[] = [];
-    for (let i = 0; i < 8; i++) {
-      outputs.push(await this.nets[`expert${i}`].run({ p_obs: { data: pObs, dims: [1, this.stackDepth, 75] },
-        cmd: { data: cmd, dims: [1, 73] } }));
-    }
-    this.last.fill(0);
-    for (let e = 0; e < 8; e++) for (let j = 0; j < this.last.length; j++) this.last[j] += exps[e] / sum * outputs[e][j];
-    this.lastFrame = f; this.lastAction = this.last;
-    return this.actTarget(this.last, Float64Array.from(this.default));
+    if (this.expert < 0) this.recordAlign(this.refRow);
+    const cmd = this.cmdVec(this.refRow);
+    const dist = await this.nets.router.run({ obs: { data: cmd, dims: [1, 73] } });
+    let best = 0;
+    for (let i = 1; i < dist.length; i++) if (dist[i] < dist[best]) best = i;
+    const role = this.t.experts[String(best)];
+    if (role) this.expert = best;
+    else if (this.expert < 0) this.expert = Number(Object.keys(this.t.experts)[0]);   // nearest expert not shipped
+    const act = await this.infer(this.nets[this.t.experts[String(this.expert)]], cmd);
+    return this.actTarget(act, Float64Array.from(this.default));
   }
 }
 
 interface BeyondMetadata {
   joint_names: string[]; obs_joint_names: string[]; act_joint_names: string[];
   joint_stiffness: number[]; joint_damping: number[]; default_joint_pos: number[]; action_scale: number[];
-  total_steps: number;
+  total_steps: number; reference_steps?: number | number[];
 }
 interface BeyondBlock {
   metadata: BeyondMetadata; api_id: number; start: number; end: number; ground_start?: boolean;
 }
 
-/** 100 BeyondMimic. The net embeds its reference motion: one call produces the reference at time_step, the next
- * consumes it in obs = [ref q/dq(62), anchor rot6d(6), torso gyro(3), q/dq(23), last action(31)]. */
+/** 100 BeyondMimic, the way the firmware runs it (bench captures b123 / b153, MNN I/O of FSM 100). The net embeds
+ * its reference motion: per tick one zero-obs query per reference step s (metadata reference_steps: 0, or
+ * [0, 5, 10, 20]) at time_step t + s gives the reference joint_pos / joint_vel / body poses; then the real call
+ * (its time_step does not affect the actions) with
+ *   obs = [ref q(t+s), ref dq(t+s) for each s; motion_anchor_ori_b 6; PELVIS gyro; q − default (obs_joint_names,
+ *          default by joint name); dq; last raw action]          -> 148 (31 joints, 1 step) / 326 (4 steps, 23
+ *          actions) / 154 (29 joints)
+ *   motion_anchor_ori_b = (torso IMU)ᵀ · Rz(δ) · R_ref(body 7) as m00 m01 m10 m11 m20 m21, δ = torso − reference
+ *          anchor heading at the first tick (ResetInitR).
+ * target = default + action·action_scale on act_joint_names; open-loop joints (wrists, head) follow the reference.
+ * Unscaled gyro / dq, pelvis gyro and the yaw alignment were checked against the capture (tick-exact). */
 export class H2BeyondDriver extends H2FwBase {
   maneuver = true;
   private readonly b: BeyondBlock;
   private readonly m: BeyondMetadata;
   private readonly aj: number[];
-  private readonly obs: { spec: number; net: number }[];
+  private readonly obsJ: number[];
+  private readonly defBy: Map<string, number>;
   private readonly open: string[];
   private readonly scale: Float64Array;
-  private last = new Float32Array(31);
+  private readonly steps: number[];
+  private readonly nRef: number;
+  private readonly nObs: number;
+  private readonly zero: Float32Array;
+  private last: Float32Array;
   private tick = 0;
   private needSeat = false;
-  private readonly zero = new Float32Array(148);
+  private align: M3 | null = null;
 
   constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, readonly net: OnnxSession) {
     super(cfg, spec, eng);
     this.b = this.h.beyond as BeyondBlock; this.m = this.b.metadata;
+    const m = this.m;
     this.open = (this.h.cfg as unknown as { open_loop_joints: string[] }).open_loop_joints;
-    this.aj = this.m.act_joint_names.map((n) => this.names.indexOf(n));
-    this.obs = this.m.obs_joint_names.map((n, net) => ({ spec: this.names.indexOf(n), net, name: n }))
-      .filter((j) => !this.open.includes(j.name)).map(({ spec, net }) => ({ spec, net }));
-    for (let i = 0; i < this.aj.length; i++) {
-      const j = this.aj[i];
-      this.default[j] = this.m.default_joint_pos[i]; this.kp[j] = this.m.joint_stiffness[i]; this.kd[j] = this.m.joint_damping[i];
-    }
-    this.scale = Float64Array.from(this.m.action_scale);
+    this.aj = m.act_joint_names.map((n) => this.names.indexOf(n));
+    this.obsJ = m.obs_joint_names.map((n) => this.names.indexOf(n));
+    this.defBy = new Map(m.joint_names.map((n, i) => [n, m.default_joint_pos[i]]));
+    const rs = m.reference_steps ?? 0;
+    this.steps = Array.isArray(rs) ? rs.map((x) => Math.round(x)) : [0];
+    this.nRef = m.joint_names.length;
+    this.nObs = 2 * this.nRef * this.steps.length + 9 + 2 * this.obsJ.length + this.aj.length;
+    this.zero = new Float32Array(this.nObs);
+    this.last = new Float32Array(this.aj.length);
+    m.joint_names.forEach((n, i) => {
+      const j = this.names.indexOf(n);
+      if (j >= 0) { this.default[j] = m.default_joint_pos[i]; this.kp[j] = m.joint_stiffness[i]; this.kd[j] = m.joint_damping[i]; }
+    });
+    // action_scale follows act_joint_names when it has their length (the 4-step clips), else joint_names
+    this.scale = Float64Array.from(m.act_joint_names.map((n, i) =>
+      m.action_scale.length === m.act_joint_names.length ? m.action_scale[i] : m.action_scale[m.joint_names.indexOf(n)]));
     this.groundStart = !!this.b.ground_start;
     this.actJointNames = this.aj.map((j) => this.names[j]);
-    this.frameLayout = [["reference_q", 31], ["reference_dq", 31], ["anchor_rot6d", 6], ["torso_gyro", 3],
-      ["q-default", this.obs.length], ["dq", this.obs.length], ["last_action", 31]];
+    this.frameLayout = [...this.steps.flatMap((st) => [[`ref_q+${st}`, this.nRef], [`ref_dq+${st}`, this.nRef]] as [string, number][]),
+      ["anchor_rot6d", 6], ["pelvis_gyro", 3], ["q-default", this.obsJ.length], ["dq", this.obsJ.length],
+      ["last_action", this.aj.length]];
   }
 
   override reset() {
@@ -805,35 +845,42 @@ export class H2BeyondDriver extends H2FwBase {
       const all = Array.from({ length: this.eng.model.nbody }, (_, i) => i).filter((i) => i !== 0);
       this.seat(this.default, [Math.SQRT1_2, 0, -Math.SQRT1_2, 0], all, 0.02);
     } else super.reset();
-    this.last.fill(0); this.tick = this.b.start; this.done = false; this.needSeat = !this.groundStart;
+    this.last.fill(0); this.tick = this.b.start; this.done = false; this.needSeat = !this.groundStart; this.align = null;
+  }
+
+  private ref(t: number) {
+    const ts = { data: new Float32Array([Math.min(t, this.m.total_steps - 1)]), dims: [1, 1] };
+    return this.net.runAll({ obs: { data: this.zero, dims: [1, this.nObs] }, time_step: ts });
   }
 
   async step(): Promise<Float64Array> {
-    const t = Math.min(this.tick, this.b.end), ts = { data: new Float32Array([t]), dims: [1, 1] };
-    const ref = await this.net.runAll({ obs: { data: this.zero, dims: [1, 148] }, time_step: ts });
-    const rp = ref.joint_pos, rv = ref.joint_vel;
+    const m = this.m, t = Math.min(this.tick, this.b.end);
+    const refs = [];
+    for (const st of this.steps) refs.push(await this.ref(t + st));
+    const ref = refs[0], rp = ref.joint_pos;
     if (this.needSeat) {
       const q0 = Float64Array.from(this.default);
-      this.m.joint_names.forEach((name, i) => { q0[this.names.indexOf(name)] = rp[i]; });
+      m.joint_names.forEach((name, i) => { const j = this.names.indexOf(name); if (j >= 0) q0[j] = rp[i]; });
       this.seat(q0, ref.body_quat_w.subarray(0, 4), this.feet, 0.002);
       this.needSeat = false;
     }
-    const tq = this.eng.sensorData("secondary_imu_quat");
-    const anchor = ref.body_quat_w.subarray(7 * 4, 8 * 4), rot = mmul(mT(qmat(tq)), qmat(anchor));
-    const obs = new Float32Array(148);
-    obs.set(rp, 0); obs.set(rv, 31); obs.set([rot[0], rot[1], rot[3], rot[4], rot[6], rot[7]], 62);
-    obs.set(this.eng.sensorData("secondary_imu_gyro").map((v) => v * 0.25), 68);
-    const [q, dq] = this.readQ();
-    this.obs.forEach(({ spec, net }, k) => {
-      obs[71 + k] = q[spec] - this.m.default_joint_pos[net]; obs[94 + k] = dq[spec] * 0.05;
-    });
-    obs.set(this.last, 117);
-    const out = await this.net.runAll({ obs: { data: obs, dims: [1, 148] }, time_step: ts });
-    this.last = Float32Array.from(out.actions.subarray(0, 31)); this.lastFrame = obs; this.lastAction = this.last;
+    const Rt = qmat(this.eng.sensorData("secondary_imu_quat")), Ra = qmat(ref.body_quat_w.subarray(7 * 4, 8 * 4));
+    if (!this.align) { const yaw = (M: M3) => Math.atan2(M[3], M[0]); this.align = rz(yaw(Rt) - yaw(Ra)); }
+    const rot = mmul(mT(Rt), mmul(this.align, Ra));
+    const obs = new Float32Array(this.nObs);
+    let o = 0;
+    for (const r of refs) { obs.set(r.joint_pos.subarray(0, this.nRef), o); obs.set(r.joint_vel.subarray(0, this.nRef), o + this.nRef); o += 2 * this.nRef; }
+    obs.set([rot[0], rot[1], rot[3], rot[4], rot[6], rot[7]], o); obs.set(this.gyro(), o + 6); o += 9;
+    const [q, dq] = this.readQ(), n = this.obsJ.length;
+    this.obsJ.forEach((j, k) => { obs[o + k] = q[j] - (this.defBy.get(this.names[j]) ?? 0); obs[o + n + k] = dq[j]; });
+    obs.set(this.last, o + 2 * n);
+    const ts0 = { data: new Float32Array([0]), dims: [1, 1] };
+    const out = await this.net.runAll({ obs: { data: obs, dims: [1, this.nObs] }, time_step: ts0 });
+    this.last = Float32Array.from(out.actions.subarray(0, this.aj.length)); this.lastFrame = obs; this.lastAction = this.last;
     const target = Float64Array.from(this.default);
-    for (let i = 0; i < this.aj.length; i++) target[this.aj[i]] = f32(this.m.default_joint_pos[i] + f32(this.last[i] * this.scale[i]));
+    this.aj.forEach((j, i) => { target[j] = f32((this.defBy.get(this.names[j]) ?? 0) + f32(this.last[i] * this.scale[i])); });
     for (const name of this.open) {
-      const j = this.names.indexOf(name), r = this.m.joint_names.indexOf(name);
+      const j = this.names.indexOf(name), r = m.joint_names.indexOf(name);
       if (j >= 0 && r >= 0) target[j] = rp[r];
     }
     if (++this.tick > this.b.end) this.done = true;

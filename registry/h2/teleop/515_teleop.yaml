@@ -1,10 +1,10 @@
-# H2 FSM 515 Teleop MoE: archived: raw-trajectory encoder is not reproduced; zero-latent playback is not a valid static stance
-name: teleop/515_moe_stance
+# H2 FSM 515 HumanTeleop: no teleop stream: the default trajectory encoded at entry, nearest-expert MoE decoder; stands in place
+name: teleop/515_teleop
 robot: h2
 family: h2_fw
 source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
 control: {step_dt: 0.02, sim_dt: 0.001}
-policy: {path: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_0.onnx, num_act: 31}
+policy: {path: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_1.onnx, num_act: 31}
 h2:
   firmware: true
   fsm_id: 515
@@ -66,9 +66,16 @@ h2:
     driver_normal_temperature: 90
     driver_high_temperature: 95
     driver_ultra_high_temperature: 98
-  aux_models: {router: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_router.onnx, expert1: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_1.onnx,
-    expert2: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_2.onnx, expert3: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_3.onnx,
-    expert4: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_4.onnx, expert5: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_5.onnx,
-    expert6: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_6.onnx, expert7: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_7.onnx}
+  aux_models: {router: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_router.onnx}
+  teleop:
+    latent: [-0.15376131, -0.011526146, 0.00090464263, 0.1795591, 0.043652643, -0.14152732, 0.089356907, 0.036013406, -0.059482146,
+      -0.14026752, -0.16782664, 0.26470035, -0.17910671, -0.093356594, 0.18984944, -0.10119651, -0.078414693, -0.11173993,
+      0.035212647, 0.085410878, 0.12917519, 0.15285543, 0.1867197, -0.17382279, -0.12596002, -0.15293056, -0.053355824, -0.10956198,
+      -0.025778959, -0.066760354, 0.063621864, -0.10226922, 0.2404075, -0.2143725, 0.075906441, -0.072384618, -0.022213344,
+      -0.11155001, 0.05247768, -0.21506159, -0.085772924, -0.031397961, -0.21918289, 0.16034499, -0.056771219, -0.16600151,
+      -0.068680838, -0.081602089, -0.11549319, 0.11313156, -0.00019945618, -0.11085243, 0.012633554, 0.052051611, -0.042876661,
+      -0.11932099, -0.12164865, 0.093710423, 0.23829469, 0.10079806, 0.11789659, -0.16278119, 0.092763498, -0.019169426]
+    experts: {'1': main}
+    ref_quat: [0.99979, 0.00116, -0.00216, 0.02051]
 control_ui:
   actions: []

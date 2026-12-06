@@ -91,14 +91,14 @@
       "fsm_id": 703
     },
     {
-      "name": "teleop/515_moe_stance",
+      "name": "teleop/515_teleop",
       "family": "h2_fw",
       "robot": "h2",
       "dof": 31,
-      "policy": "assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_0.onnx",
-      "runnable": false,
-      "config": "registry/h2/teleop/515_moe_stance.yaml",
-      "note": "Teleop MoE \u2014 archived: raw-trajectory encoder is not reproduced; zero-latent playback is not a valid static stance",
+      "policy": "assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_1.onnx",
+      "runnable": true,
+      "config": "registry/h2/teleop/515_teleop.yaml",
+      "note": "HumanTeleop \u2014 no teleop stream: the default trajectory encoded at entry, nearest-expert MoE decoder; stands in place",
       "fsm_id": 515
     },
     {
@@ -109,7 +109,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.q1j8p1qc.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_120_q1j8p1qc.yaml",
-      "note": "BeyondMimic \u2014 API 120, embedded reference rows 75\u2013353; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 120, embedded reference rows 75\u2013353; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -120,7 +120,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.zt1yqp5x.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_121_zt1yqp5x.yaml",
-      "note": "BeyondMimic \u2014 API 121, embedded reference rows 150\u2013272; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 121, embedded reference rows 150\u2013272; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -131,7 +131,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.ynqwrkjh.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_122_ynqwrkjh.yaml",
-      "note": "BeyondMimic \u2014 API 122, embedded reference rows 150\u2013345; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 122, embedded reference rows 150\u2013345; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -142,7 +142,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.sv3i9miy.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_123_sv3i9miy.yaml",
-      "note": "BeyondMimic \u2014 API 123, embedded reference rows 150\u2013387; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 123, embedded reference rows 150\u2013387; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -153,7 +153,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.mhkhbrxt.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_126_mhkhbrxt.yaml",
-      "note": "BeyondMimic \u2014 API 126, embedded reference rows 150\u2013326; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 126, embedded reference rows 150\u2013326; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -164,7 +164,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.3xogak7v.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_127_3xogak7v.yaml",
-      "note": "BeyondMimic \u2014 API 127, embedded reference rows 150\u2013287; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 127, embedded reference rows 150\u2013287; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -175,7 +175,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.vp2bwh36.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_128_vp2bwh36.yaml",
-      "note": "BeyondMimic \u2014 API 128, embedded reference rows 150\u2013369; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 128, embedded reference rows 150\u2013369; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -186,7 +186,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.s6m39du2.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_129_s6m39du2.yaml",
-      "note": "BeyondMimic \u2014 API 129, embedded reference rows 150\u2013431; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 129, embedded reference rows 150\u2013431; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -197,7 +197,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.fe3yrkl7.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_130_fe3yrkl7.yaml",
-      "note": "BeyondMimic \u2014 API 130, embedded reference rows 150\u2013308; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 130, embedded reference rows 150\u2013308; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -208,7 +208,7 @@
       "policy": "assets/policies/h2/beyond_mimic/2025-12-19_22-49-53_BY_TIYUE_001_H2P.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_153_19_22-49-53_BY_TIYUE_001_H2P.yaml",
-      "note": "BeyondMimic \u2014 API 153, embedded reference rows 150\u2013326; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 153, embedded reference rows 150\u2013326; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -219,7 +219,7 @@
       "policy": "assets/policies/h2/beyond_mimic/2025-12-19_22-50-03_BY_TIYUE_002_H2P.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_154_19_22-50-03_BY_TIYUE_002_H2P.yaml",
-      "note": "BeyondMimic \u2014 API 154, embedded reference rows 150\u2013345; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 154, embedded reference rows 150\u2013345; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -230,7 +230,7 @@
       "policy": "assets/policies/h2/beyond_mimic/2025-12-19_22-50-16_BY_MODITIYUEZHUANTI_001_H2P.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_155_19_22-50-16_BY_MODITIYUEZHUANTI_001_H2P.yaml",
-      "note": "BeyondMimic \u2014 API 155, embedded reference rows 150\u2013369; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 155, embedded reference rows 150\u2013369; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -241,7 +241,7 @@
       "policy": "assets/policies/h2/beyond_mimic/2025-12-21_03-11-50_SZ_ZHUTUIHENGTI_002_H2P.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_176_21_03-11-50_SZ_ZHUTUIHENGTI_002_H2P.yaml",
-      "note": "BeyondMimic \u2014 API 176, embedded reference rows 150\u2013369; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 176, embedded reference rows 150\u2013369; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -252,7 +252,7 @@
       "policy": "assets/policies/h2/beyond_mimic/2025-12-21_03-13-00_SZ_ZHUTUIHENGTI_004_H2P.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_177_21_03-13-00_SZ_ZHUTUIHENGTI_004_H2P.yaml",
-      "note": "BeyondMimic \u2014 API 177, embedded reference rows 150\u2013340; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 177, embedded reference rows 150\u2013340; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -263,7 +263,7 @@
       "policy": "assets/policies/h2/beyond_mimic/2025-12-21_03-36-10_SZ_ZUHEQUAN_001_H2P.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_178_21_03-36-10_SZ_ZUHEQUAN_001_H2P.yaml",
-      "note": "BeyondMimic \u2014 API 178, embedded reference rows 150\u2013355; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 178, embedded reference rows 150\u2013355; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -274,7 +274,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.j4qqlz4t.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_180_j4qqlz4t.yaml",
-      "note": "BeyondMimic \u2014 API 180, embedded reference rows 570\u20132836; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 180, embedded reference rows 570\u20132836; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -285,7 +285,7 @@
       "policy": "assets/policies/h2/beyond_mimic/policy.xyibyijj.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_181_xyibyijj.yaml",
-      "note": "BeyondMimic \u2014 API 181, embedded reference rows 500\u20132679; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 181, embedded reference rows 500\u20132679; archived: falls within ~1.5 s here and in the stock firmware on the bench",
       "fsm_id": 100
     },
     {
@@ -296,7 +296,7 @@
       "policy": "assets/policies/h2/beyond_mimic/lianji6-003.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_204_lianji6-003.yaml",
-      "note": "BeyondMimic \u2014 API 204, embedded reference rows 50\u2013437; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 204, embedded reference rows 50\u2013437; archived: crashes the stock ai_sport (29-joint net)",
       "fsm_id": 100
     },
     {
@@ -307,7 +307,7 @@
       "policy": "assets/policies/h2/beyond_mimic/lianji3-008.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_205_lianji3-008.yaml",
-      "note": "BeyondMimic \u2014 API 205, embedded reference rows 60\u2013587; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 205, embedded reference rows 60\u2013587; archived: crashes the stock ai_sport (29-joint net)",
       "fsm_id": 100
     },
     {
@@ -318,7 +318,7 @@
       "policy": "assets/policies/h2/beyond_mimic/lianji2-006_new.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_206_lianji2-006.yaml",
-      "note": "BeyondMimic \u2014 API 206, embedded reference rows 55\u2013549; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 206, embedded reference rows 55\u2013549; archived: crashes the stock ai_sport (29-joint net)",
       "fsm_id": 100
     },
     {
@@ -329,7 +329,7 @@
       "policy": "assets/policies/h2/beyond_mimic/lianji9-003.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_207_lianji9-003.yaml",
-      "note": "BeyondMimic \u2014 API 207, embedded reference rows 50\u2013543; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 207, embedded reference rows 50\u2013543; archived: crashes the stock ai_sport (29-joint net)",
       "fsm_id": 100
     },
     {
@@ -340,7 +340,7 @@
       "policy": "assets/policies/h2/beyond_mimic/kuaisupao-001.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_208_kuaisupao-001.yaml",
-      "note": "BeyondMimic \u2014 API 208, embedded reference rows 50\u2013363; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 208, embedded reference rows 50\u2013363; archived: crashes the stock ai_sport (29-joint net)",
       "fsm_id": 100
     },
     {
@@ -351,7 +351,7 @@
       "policy": "assets/policies/h2/beyond_mimic/lianji7-001.onnx",
       "runnable": false,
       "config": "registry/h2/beyond_mimic/100_209_lianji7-001.yaml",
-      "note": "BeyondMimic \u2014 API 209, embedded reference rows 50\u2013559; H2-Plus-only checkpoint, not compatible with the standard H2 model",
+      "note": "BeyondMimic \u2014 API 209, embedded reference rows 50\u2013559; archived: crashes the stock ai_sport (29-joint net)",
       "fsm_id": 100
     },
     {
@@ -406,7 +406,7 @@
       "policy": "assets/policies/h2/walk_new/40000h2p_walknew02.onnx",
       "runnable": true,
       "config": "registry/h2/walk_new/701_walk_new.yaml",
-      "note": "WalkNew \u2014 H2-Plus network selected by the stock binary: pelvis + torso IMU, 23 actions, 10-frame history",
+      "note": "WalkNew \u2014 remote-stick walker (the binary loads h2p_walk_new.yaml): torso + pelvis IMU, 10-frame history; bench match 0.92/0.89 m/s at half stick, 1.45/1.46 at full",
       "fsm_id": 701
     },
     {

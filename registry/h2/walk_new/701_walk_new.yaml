@@ -1,4 +1,4 @@
-# H2 FSM 701 WalkNew: H2-Plus network selected by the stock binary: pelvis + torso IMU, 23 actions, 10-frame history
+# H2 FSM 701 WalkNew: remote-stick walker (the binary loads h2p_walk_new.yaml): torso + pelvis IMU, 10-frame history; bench match 0.92/0.89 m/s at half stick, 1.45/1.46 at full
 name: walk_new/701_walk_new
 robot: h2
 family: h2_fw
