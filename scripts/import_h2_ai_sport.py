@@ -63,17 +63,24 @@ def main():
         need[rel] = os.path.join(pol, ref)
         return rel
 
+    def traj(ref, base=None):
+        """Copy a firmware CSV and return its asset path; refs may be policies-relative or config-dir-relative."""
+        src = os.path.normpath(os.path.join(base or pol, ref))
+        rel = f"{ASSET}/{os.path.relpath(src, a.src)}"
+        data[rel] = src
+        return rel
+
     entries = []
 
     def pack(name, fsm, scheme, main_rel, label, note, cfg, aux=None, files=None, extra=None, actions=None,
-             dof=None):
+             dof=None, step_dt=0.02, runnable=True):
         h = {"firmware": True, "fsm_id": fsm, "obs_scheme": scheme, "cfg": cfg}
         if aux: h["aux_models"] = aux
         if files: h["aux_files"] = files
         if extra: h.update(extra)
         c = {"name": name, "robot": "h2", "family": "h2_fw", "source": SRC_TAG,
              # 1 kHz plant like the h2vm bench (the firmware's own stack on this model)
-             "control": {"step_dt": 0.02, "sim_dt": 0.001},
+             "control": {"step_dt": step_dt, "sim_dt": 0.001},
              "policy": {"path": main_rel, "num_act": dof or 31}, "h2": h,
              "control_ui": {"actions": actions or []}}
         path = f"{REG}/{name}.yaml"
@@ -82,7 +89,7 @@ def main():
             f.write(f"# H2 FSM {fsm} {label}: {note}\n")
             yaml.safe_dump(c, f, sort_keys=False, width=120, default_flow_style=None)
         entries.append({"name": name, "family": "h2_fw", "robot": "h2", "dof": 31, "policy": main_rel,
-                        "runnable": True, "config": path, "note": f"{label} — {note}", "fsm_id": fsm})
+                        "runnable": runnable, "config": path, "note": f"{label} — {note}", "fsm_id": fsm})
 
     # ---- 601 HybridWalk (ONNX; the x / y / default sessions of the shipped config are one file) ----
     hw = yload(os.path.join(pol, "hybrid_walk", "h1_3_config_amp.yaml"))
@@ -105,7 +112,188 @@ def main():
         f = os.path.join("arm_walk", d, "actor_1.onnx")
         if os.path.isfile(os.path.join(pol, f)) and net(f) != net(pw_net):
             pack(f"phase_walk/703_{d[:10]}_{d.split('_', 2)[-1].rstrip('_')}", 703, "phase_walk", net(f), "PhaseWalk",
-                 f"unreferenced checkpoint {d} under the shipped config", pw)
+                 f"unreferenced checkpoint {d} under the shipped config", pw,
+                 extra={"phase_start": d.startswith("2026-04-09")} if d.startswith("2026-04-09") else None)
+
+    # ---- 515 Teleop MoE (the shipped default is static; no inbound transition exists in the stock scheduler) ----
+    tele = yload(os.path.join(pol, "teleop", "fsm_config.yaml"))
+    tele_main, tele_aux = None, {}
+    for row in tele["policy_files"]:
+        for role, (ref, _button) in row.items():
+            if role == "moe_expert0": tele_main = net(ref)
+            else: tele_aux[role.replace("moe_", "")] = net(ref)
+    pack("teleop/515_moe_stance", 515, "teleop_moe", tele_main, "Teleop MoE",
+         "archived: raw-trajectory encoder is not reproduced; zero-latent playback is not a valid static stance",
+         tele, aux=tele_aux, runnable=False)
+
+    # ---- 100 BeyondMimic API library (blocked by the stock scheduler, but self-contained embedded-motion nets) ----
+    bc = yload(os.path.join(pol, "beyond_mimic", "fsm_cfg.yaml"))
+    ba = yload(os.path.join(pol, "beyond_mimic", "api_id.yaml"))
+    for row in ba["models"]:
+        for api_id, metadata_ref in row.items():
+            md = yload(os.path.join(pol, "beyond_mimic", os.path.basename(metadata_ref)))
+            stem = os.path.basename(metadata_ref).replace("_metadata.yaml", "").replace("policy_metadata.", "policy.").replace(".yaml", "")
+            candidates = [stem + ".mnn"]
+            if stem == "lianji2-006": candidates.insert(0, "lianji2-006_new.mnn")
+            model_file = next(f for f in candidates if os.path.isfile(os.path.join(pol, "beyond_mimic", f)))
+            rule = ba["api"].get(api_id, {})
+            start, end = rule.get("range", ba["api"]["default"]["range"])
+            if end < 0: end = int(md["total_steps"]) + end
+            tag = stem.replace("policy.", "").replace("2025-12-", "")
+            pack(f"beyond_mimic/100_{api_id}_{tag}", 100, "beyond_mimic",
+                 net(f"../policies/beyond_mimic/{model_file}"), "BeyondMimic",
+                 f"API {api_id}, embedded reference rows {start}–{end}; H2-Plus-only checkpoint, not compatible with the standard H2 model", bc,
+                 extra={"next_policy": "traj_loco/504_traj_loco",
+                        "beyond": {"metadata": md, "api_id": api_id, "start": start, "end": end,
+                                   "ground_start": api_id == 120}}, runnable=False)
+
+    # ---- Non-neural pose FSMs (a tiny walking ONNX is carried as the pack checkpoint but not loaded) ----
+    pose_net = net(hw["inference"]["policy_path_default"])
+    for name, fsm, source, kind in (("fix_stand/4_fix_stand", 4, "fsm_fix_stand.yaml", "fix_stand"),
+                                    ("sit/3_sit", 3, "fsm_sit.yaml", "sit"),
+                                    ("protection/2_protection", 2, "fsm_protection.yaml", "protection")):
+        pc = yload(os.path.join(a.src, "fsm", source))
+        pack(name, fsm, "pose", pose_net, kind.replace("_", " ").title(),
+             f"firmware measured-pose transition over {pc['total_time']} s, then hold", pc,
+             extra={"pose": {"kind": kind, "total_time": pc["total_time"]}}, step_dt=pc["control_dt"])
+
+    ready_q = [-0.1301, -0.0054, 0.0557, 0.2063, 0.0042, 0.5221,
+               -0.1307, 0.0083, -0.0524, 0.2066, -0.0042, 0.5224, 0.0008, 0.0013, -0.0004,
+               0.0222, 0.0521, 0.0122, 1.4323, 0.1634, 0.1161, 0.2147,
+               0.0211, -0.0474, -0.0077, 1.4317, -0.1799, 0.1184, -0.2347, 0.7583, 0.0142]
+    ready_kp = [200, 200, 200, 200, 0, 0, 200, 200, 200, 200, 0, 0, 99.1, 99.1, 198.2,
+                99.1, 75.08, 75.08, 75.08, 75.08, 14.25, 14.25, 99.1, 75.08, 75.08, 75.08, 75.08, 14.25, 14.25, 20, 20]
+    ready_kd = [10, 10, 10, 10, 0.42, 5.19, 10, 10, 10, 10, 0.42, 5.19, 6.31, 6.31, 12.62,
+                6.31, 4.8, 4.8, 4.8, 4.8, 0.91, 0.91, 6.31, 4.8, 4.8, 4.8, 4.8, 0.91, 0.91, 1, 1]
+    pack("ready_box/1101_ready_box", 1101, "pose", pose_net, "ReadyBox",
+         "shipping pose captured from the firmware: bent elbows, head down, then hold", {},
+         extra={"pose": {"kind": "ready_box", "total_time": 1.0, "target": ready_q,
+                         "kp": ready_kp, "kd": ready_kd}})
+
+    # ---- 701 WalkNew (the shipped binary selects the H2-Plus 84-observation network) ----
+    wn = yload(os.path.join(pol, "walk_new", "h2p_walk_new.yaml"))
+    pack("walk_new/701_walk_new", 701, "walk_new", net(wn["model"]), "WalkNew",
+         "H2-Plus network selected by the stock binary: pelvis + torso IMU, 23 actions, 10-frame history", wn)
+
+    # ---- 504 TrajLoco (registered by the firmware, although its stock scheduler has no inbound transition) ----
+    tc = yload(os.path.join(pol, "traj_loco", "fsm_config.yaml"))
+    pack("traj_loco/504_traj_loco", 504, "traj_loco", net(tc["policy_files"][0]["traj_loco"][0]), "TrajLoco",
+         "latent/path locomotion with learned velocity estimation; exposed directly in the web policy list", tc,
+         aux={"estimator": net(tc["policy_files"][1]["traj_loco_estimator"][0])})
+
+    # ---- 802 Getup / 803 Liedown (the same 73-cmd decoder and reference format as HumanMimic) ----
+    gu = yload(os.path.join(pol, "getup", "fsm_getup_config.yaml"))
+    ld = yload(os.path.join(pol, "getup", "fsm_liedown_config.yaml"))
+    getup_net = net("../policies/getup/getup.mnn")
+    getup_files = {"faceup": traj(gu["faceup_traj_name"]), "facedown": traj(gu["facedown_traj_name"])}
+    down_q = {"faceup": gu["back_down_jpos"] + [0, 0], "facedown": gu["front_down_jpos"] + [0, 0]}
+    down_quat = {"faceup": [2 ** -0.5, 0, -(2 ** -0.5), 0],
+                 "facedown": [2 ** -0.5, 0, 2 ** -0.5, 0]}
+    for side in ("faceup", "facedown"):
+        pack(f"getup/802_{side}", 802, "getup", getup_net, "Get up",
+             f"pre-transition to the default pose, then the {side} get-up clip; returns to HybridWalk", gu,
+             files=getup_files, extra={"next_policy": "hybrid_walk/601_hybrid_walk", "getup": {
+                 "faceup": "faceup", "facedown": "facedown", "start": side,
+                 "start_q": down_q, "start_quat": down_quat, "pre_ticks": 250, "blend_ticks": 30}})
+        clip_role = "liedown_faceup" if side == "faceup" else "liedown_facedown"
+        clip_src = ld["default_traj_name"] if side == "faceup" else "../offline_trajectories/liedown_getup/vq_liedown_facedown.csv"
+        stand_q = list(hw["control"]["full_default_pose"]) + [0, 0]
+        pack(f"liedown/803_{side}", 803, "liedown", getup_net, "Lie down",
+             f"{side} lie-down clip, then passive damping; Get up hands over to 802", ld,
+             files={"clip": traj(clip_src)}, extra={"stand_q": stand_q, "getup_policy": f"getup/802_{side}",
+                                                    "liedown": {"clip": "clip"}})
+
+    # ---- 550 HumanMimicGlobal: stance decoder + the four motions enabled in public/motion.yaml ----
+    gg = yload(os.path.join(pol, "human_mimic_global", "fsm_human_mimic_global_config.yaml"))
+    gm = yload(os.path.join(pol, "human_mimic_global", "public", "motion.yaml"))
+    global_base = os.path.join(pol, "human_mimic_global")
+    global_files = {"stance": traj("stance/stance.csv", global_base)}
+    motions, items = [], []
+    button_name = {"button_R1_": "R1", "button_R2_": "R2", "button_L1_": "L1", "button_L2_": "L2",
+                   "button_UP_": "Up", "button_DOWN_": "Down", "button_LEFT_": "Left", "button_RIGHT_": "Right",
+                   "button_SELECT_": "Select", "button_START_": "Start"}
+    for i, (name, spec) in enumerate(gm.items()):
+        role = f"m{i}"
+        global_files[role] = traj(f"public/{name}.csv", global_base)
+        parts = [button_name[b] for b in spec["buttons"]]
+        mods = [b for b in ("R1", "R2", "L1", "L2") if b in parts]
+        keys = [b for b in parts if b not in mods]
+        combo = "+".join(mods + keys)
+        motions.append({"file": role, "combo": combo, "api": spec["api_id"], "fps": spec["fps"],
+                        "start": spec["time_start"], "end": spec["time_end"], "mask_root_pos": spec["mask_root_pos"]})
+        items.append({"combo": combo, "label": f"{spec['api_id']}: {name}"})
+    pack("human_mimic_global/550_public_dances", 550, "mimic_playback",
+         net("../policies/human_mimic_global/public/decoder.mnn"), "HumanMimicGlobal",
+         "public dance library (402–405), stance decoder while idle; R1 + direction starts each clip", gg,
+         aux={"stance": net("../policies/human_mimic_global/stance/decoder.mnn")}, files=global_files,
+         extra={"playback": {"stance": "stance", "stance_net": "stance", "motions": motions}},
+         actions=[{"group": "Public dances", "items": items}])
+
+    # ---- 503 HumanMimic2: the older public-dance FSM (blocked by the stock scheduler, directly runnable here) ----
+    h2m2 = yload(os.path.join(pol, "human_mimic", "fsm_human_mimic2_config.yaml"))
+    m2files = {"stance": traj("../offline_trajectories/public_dance/stance.csv")}
+    m2motions = []
+    for i, (name, spec) in enumerate(gm.items()):
+        role = f"m{i}"
+        m2name = name.replace("_shoulder_head_modified", "_head_modified").replace("1_2X", "1_2x")
+        m2files[role] = traj(f"../offline_trajectories/public_dance/{m2name}.csv")
+        m2motions.append(dict(motions[i], file=role, net="main"))
+    pack("human_mimic2/503_public_dances", 503, "mimic_playback",
+         net("../policies/human_mimic/public_dance_0601.25k.mnn"), "HumanMimic2",
+         "older public-dance FSM with its own stance and dance decoders (stock scheduler blocks 503)", h2m2,
+         aux={"stance": net("../policies/human_mimic/mimic_base_2026.mnn")}, files=m2files,
+         extra={"playback": {"stance": "stance", "stance_net": "stance", "stance_mask_root_pos": True,
+                             "motions": m2motions}}, actions=[{"group": "Public dances", "items": items}])
+
+    # ---- 502 HumanMimic fight library (fsm_inbox_config: "502=KHumanMimic"): every active offline trajectory with an API id ----
+    hm = yload(os.path.join(pol, "human_mimic", "fsm_human_mimic_config.yaml"))
+    fight_files = {"stance": traj(hm["default_traj_name"])}
+    fight_buttons = {}
+    for row in hm.get("motion_string_map", []):
+        for path, buttons in row.items():
+            if path.startswith("../"):
+                parts = [button_name[b] for b in buttons if b in button_name]
+                mods = [b for b in ("R1", "R2", "L1", "L2") if b in parts]
+                keys = [b for b in parts if b not in mods]
+                fight_buttons[path] = "+".join(mods + keys)
+    fight_motions, fight_items = [], []
+    for row in hm["offline_trajs"]:
+        for path, params in row.items():
+            if path == hm["default_traj_name"] or len(params) < 4 or not isinstance(params[3], int): continue
+            role = f"m{len(fight_motions)}"
+            api = params[3]
+            fight_files[role] = traj(path)
+            motion = {"file": role, "api": api, "fps": params[0], "mask_root_pos": True}
+            if path in fight_buttons: motion["combo"] = fight_buttons[path]
+            fight_motions.append(motion)
+            label = os.path.splitext(os.path.basename(path))[0]
+            fight_items.append({"combo": f"api:{api}", "label": f"{api}: {label}"})
+    pack("human_mimic/502_fight_library", 502, "mimic_playback",
+         net("../policies/human_mimic/2025-12-25_22-03-39_punch_sz_mask_pos_4gpu_decoder.mnn"), "HumanMimic",
+         f"boxing guard plus {len(fight_motions)} API-addressable fight motions (stock scheduler blocks 502)", hm,
+         files=fight_files, extra={"playback": {"stance": "stance", "stance_mask_root_pos": True,
+                                                "motions": fight_motions}},
+         actions=[{"group": "Fight motions (API)", "items": fight_items}])
+
+    # ---- 1100 Inbox: each stage is independently selectable, and box-up hands back to HybridWalk ----
+    ic = yload(os.path.join(pol, "inbox", "fsm_inbox_config.yaml"))
+    inbox_net = net("../policies/inbox/policy.mnn")
+    march_net = net("../policies/inbox/policy_march.mnn")
+    inbox_stages = [
+        ("march_in_place", march_net, "../offline_trajectories/inbox/vq_h2_march_in_place.csv", 0, False,
+         "one marching cycle, then hold the wide boxing stance"),
+        ("box_down", inbox_net, "../offline_trajectories/inbox/vq_h2_box_down_ultra_high.csv", 7.82, False,
+         "raise the arms and fold into the shipping-box squat; hold the final pose"),
+        ("box_up", inbox_net, "../offline_trajectories/inbox/vq_h2_box_up_ultra_high.csv", 0, True,
+         "rise from the shipping-box squat and return to HybridWalk"),
+    ]
+    for stage, stage_net, src, end, finish, note in inbox_stages:
+        motion = {"file": "clip", "fps": 50, "mask_root_pos": True}
+        if end: motion["end"] = end
+        extra = {"playback": {"motions": [motion], "done_on_end": finish, "maneuver": stage != "march_in_place"}}
+        if finish: extra["next_policy"] = "hybrid_walk/601_hybrid_walk"
+        pack(f"inbox/1100_{stage}", 1100, "mimic_playback", stage_net, "Inbox", note, ic,
+             files={"clip": traj(src)}, extra=extra)
 
     os.makedirs(os.path.join(REPO, REG), exist_ok=True)
     with open(os.path.join(REPO, REG, "index.json"), "w") as f:

@@ -86,6 +86,7 @@ class SimWorker {
   private speed: [number, number, number] = [0, 0, 0];
   /** policy entered by an automatic hand-over (its notice popup is suppressed until picked by hand) */
   private autoPolicy?: string;
+  private loadSeq = 0;
   hoistOn = false;                     // overhead suspension gantry support: off by default (H / button turns it on)
   hoistZ = 0;                          // nominal standing height captured on reset
   leash: { on: boolean; x: number; y: number } = { on: false, x: 0, y: 0 };
@@ -178,11 +179,12 @@ class SimWorker {
     // In Policy mode, only catch if robot falls below fall threshold (~0.48m),
     // never interfering with normal walking stride height dips (0.65-0.78m)
     const catchZ = Math.min(0.48, this.hoistZ - 0.25);
-    const targetZ = isPolicy ? catchZ : this.hoistZ;
+    const hold = !!this.driver?.hoistHold;
+    const targetZ = isPolicy && !hold ? catchZ : this.hoistZ;
 
     // Safety tether is completely slack when policy is walking upright,
     // or executing ground-start / squat / jump maneuvers
-    if (isPolicy && (z >= targetZ || this.driver?.groundStart || this.driver?.maneuver)) return slack();
+    if (isPolicy && !hold && (z >= targetZ || this.driver?.groundStart || this.driver?.maneuver)) return slack();
 
     // Vertical suspension force (spring + damping + gravity compensation)
     const Kz = 20.0 * mass;
@@ -358,6 +360,7 @@ class SimWorker {
   }
 
   async loadDriver(idx: number, keepModel = false) {
+    const seq = ++this.loadSeq;
     this.busy = true;
     const entry = this.policies[idx];
     post({ t: "busy", msg: `loading ${entry.name}…` });
@@ -380,7 +383,9 @@ class SimWorker {
       // origin — Recenter (C) is the explicit way back to the middle
       const b = this.eng.jointQposAdr(getSpec(this.robot).floating_base_joint);
       const here: [number, number] = [this.eng.qpos[b], this.eng.qpos[b + 1]];
-      this.driver = await makeDriver(cfg, getSpec(this.robot), this.eng);
+      const driver = await makeDriver(cfg, getSpec(this.robot), this.eng);
+      if (seq !== this.loadSeq) return;
+      this.driver = driver;
       this.driver.homeXY = here;
       this.polIdx = idx;
       this.command = [0, 0, 0];
@@ -394,12 +399,11 @@ class SimWorker {
       console.error(e);
       post({ t: "error", msg: `failed to load ${entry.name}: ${e}` });
     } finally {
-      this.busy = false;
-      this.sendStatus();
+      if (seq === this.loadSeq) { this.busy = false; this.sendStatus(); }
     }
   }
 
-  /** The running policy is done (end of a clip / get-up): continue with the config's `g1.next_policy`
+  /** The running policy is done (end of a clip / get-up): continue with the config's `next_policy` (G1/R1/H2)
    * like the robot's FSM auto-switch, WITHOUT re-seating — the new driver starts from the current pose. */
   private async handover(cfg: EvalConfig | undefined) {
     const drv = this.driver!;
@@ -407,12 +411,14 @@ class SimWorker {
     // a driver may name the policy itself (R1 firmware remote switch, r1_fw.ts), else the config's next_policy
     const want = (drv as { nextPolicy?: string }).nextPolicy;
     (drv as { nextPolicy?: string }).nextPolicy = undefined;
-    const next = want ?? cfg?.g1?.next_policy ?? (cfg?.r1?.next_policy as string | undefined);
+    const next = want ?? cfg?.g1?.next_policy ?? (cfg?.r1?.next_policy as string | undefined)
+      ?? (cfg?.h2?.next_policy as string | undefined);
     const idx = next ? this.policies.findIndex((p) => p.name === next) : -1;
     if (idx < 0) return;                    // next policy not imported: keep running this one
     const qpos = Float64Array.from(this.eng.qpos), qvel = Float64Array.from(this.eng.qvel);
-    const eng = this.eng;
+    const eng = this.eng, seq = this.loadSeq;
     await this.loadDriver(idx, true);       // reset() clears the new driver's history but re-seats…
+    if (this.loadSeq !== seq + 1 || this.polIdx !== idx) return;  // a newer manual selection won the race
     if (this.eng === eng) {                 // (unless the model had to change: then it stays re-seated)
       this.eng.qpos.set(qpos); this.eng.qvel.set(qvel);   // …so put the robot back where it was
       this.eng.forward();

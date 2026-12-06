@@ -1,0 +1,16 @@
+# H2 FSM 3 Sit: firmware measured-pose transition over 5.0 s, then hold
+name: sit/3_sit
+robot: h2
+family: h2_fw
+source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
+control: {step_dt: 0.002, sim_dt: 0.001}
+policy: {path: assets/policies/h2/hybrid_walk/2026-04-19_15-01-43_LinkObs2_HeadGrav/actor_1.onnx, num_act: 31}
+h2:
+  firmware: true
+  fsm_id: 3
+  obs_scheme: pose
+  cfg: {control_dt: 0.002, joint_kp: 100.0, joint_kd: 5.0, joint_kp_ankle: 10.0, joint_kd_ankle: 0.2, hip_pitch_des: -1.4,
+    knee_des: 1.0, ankle_pitch_des: 0.0, total_time: 5.0}
+  pose: {kind: sit, total_time: 5.0}
+control_ui:
+  actions: []

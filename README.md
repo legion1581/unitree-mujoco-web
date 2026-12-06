@@ -6,9 +6,9 @@ renders the scene.
 
 ![Unitree MuJoCo web — R1 walking on the park terrain](docs/media/hero.png)
 
-**Supported robots:** R1 (24 and 20 DOF), Go2, AS2, and G1 (29 and 23 DOF). Per-policy notes:
+**Supported robots:** R1 (24 and 20 DOF), Go2, AS2, G1 (29 and 23 DOF), and H2 (31 DOF). Per-policy notes:
 [G1](docs/G1_FIRMWARE_POLICIES.md) · [R1](docs/R1_FIRMWARE_POLICIES.md) · [Go2](docs/GO2_FIRMWARE_POLICIES.md) ·
-[AS2](docs/AS2_FIRMWARE_POLICIES.md).
+[AS2](docs/AS2_FIRMWARE_POLICIES.md) · [H2](docs/H2_FIRMWARE_POLICIES.md).
 
 ## Gallery
 
@@ -53,7 +53,7 @@ The robot models are included in the repo. The policies are not, so download
 them separately:
 
 1. Get the policy packs from <https://disk.yandex.com/d/TDS0JYh1GSjXow>
-   (`g1-all.zip`, `r1-all.zip`, `go2-all.zip`, `as2-all.zip`, or individual packs).
+   (`g1-all.zip`, `r1-all.zip`, `go2-all.zip`, `as2-all.zip`, `h2-all.zip`, or individual packs).
 2. In the app, open **Packs** (panel header) → **Import .zip…** and pick the files.
 
 Imported policies are stored in your browser (IndexedDB) and survive reloads.

@@ -1,0 +1,97 @@
+# H2 FSM 504 TrajLoco: latent/path locomotion with learned velocity estimation; exposed directly in the web policy list
+name: traj_loco/504_traj_loco
+robot: h2
+family: h2_fw
+source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
+control: {step_dt: 0.02, sim_dt: 0.001}
+policy: {path: assets/policies/h2/traj_loco/2026-05-27_12-32-12_amp_reward_3_feet_contact_force_0_feet_vel_z_5/15000/decoder.onnx,
+  num_act: 31}
+h2:
+  firmware: true
+  fsm_id: 504
+  obs_scheme: traj_loco
+  cfg:
+    policy_files:
+    - traj_loco: [../policies/traj_loco/2026-05-27_12-32-12_amp_reward_3_feet_contact_force_0_feet_vel_z_5/15000/decoder.mnn,
+        button_START_]
+    - traj_loco_estimator: [../policies/traj_loco/2026-05-27_12-32-12_amp_reward_3_feet_contact_force_0_feet_vel_z_5/15000/estimator.mnn,
+        button_dummy_]
+    - traj_loco_high_speed: [../policies/traj_loco/2026-05-27_12-32-12_amp_reward_3_feet_contact_force_0_feet_vel_z_5/15000/decoder.mnn,
+        button_dummy_]
+    - traj_loco_high_speed_estimator: [../policies/traj_loco/2026-05-27_12-32-12_amp_reward_3_feet_contact_force_0_feet_vel_z_5/15000/estimator.mnn,
+        button_dummy_]
+    - traj_loco_stand_adjust: [../policies/traj_loco/2026-05-27_12-32-12_amp_reward_3_feet_contact_force_0_feet_vel_z_5/15000/decoder.mnn,
+        button_dummy_]
+    - traj_loco_stand_adjust_estimator: [../policies/traj_loco/2026-05-27_12-32-12_amp_reward_3_feet_contact_force_0_feet_vel_z_5/15000/estimator.mnn,
+        button_dummy_]
+    num_observations: 75
+    num_actions: 23
+    num_fixed_actions: 8
+    num_unobserved_dofs: 8
+    num_include_obs_steps: 10
+    observation_scale_linear_vel: 0.2
+    observation_scale_angular_vel: 0.2
+    observation_scale_dof_pos: 1.0
+    observation_scale_dof_vel: 0.05
+    observation_clip: 100.0
+    action_scale: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    default_joint_q: [-0.2, 0.0, 0.0, 0.4, 0.0, -0.2, -0.2, -0.0, 0.0, 0.4, 0.0, -0.2, 0.0, 0.0, 0.0, 0.14, 0.25, 0.0, 1.0,
+      1.49, 0.0, 0.0, 0.14, -0.25, 0.0, 1.0, -1.49, 0.0, 0.0, 0.0, 0.0]
+    joint_kp: [200.0, 200.0, 200.0, 200.0, 6.657, 81.552, 200.0, 200.0, 200.0, 200.0, 6.657, 81.552, 99.098, 99.098, 99.098,
+      99.098, 75.082, 75.082, 75.082, 75.082, 14.251, 14.251, 99.098, 75.082, 75.082, 75.082, 75.082, 14.251, 14.251, 14.251,
+      14.251]
+    joint_kd: [10.0, 10.0, 10.0, 10.0, 0.424, 5.192, 10.0, 10.0, 10.0, 10.0, 0.424, 5.192, 6.309, 6.309, 6.309, 6.309, 4.18,
+      4.18, 4.18, 4.18, 0.907, 0.907, 6.309, 4.18, 4.18, 4.18, 4.18, 0.907, 0.907, 0.907, 0.907]
+    joint_indices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+      28, 29, 30]
+    fixed_joint_indices: [19, 20, 21, 26, 27, 28, 29, 30]
+    unobserved_joint_indices: [19, 20, 21, 26, 27, 28, 29, 30]
+    imu_local_pos: [-0.03959, -0.00224, 0.13792]
+    control_dt: 0.02
+    joint_tau_limits: [300.0, 300.0, 300.0, 300.0, 17.7, 53.1, 300.0, 300.0, 300.0, 300.0, 17.7, 53.1, 120.0, 120.0, 120.0,
+      25.0, 25.0, 120.0, 54.0, 54.0, 54.0, 54.0, 25.0, 25.0, 120.0, 54.0, 54.0, 54.0, 54.0, 25.0, 25.0]
+    joint_vel_limit: [20.0, 20.0, 20.0, 20.0, 100.67, 28.61, 20.0, 20.0, 20.0, 20.0, 100.67, 28.61, 28.375, 28.375, 28.375,
+      50.125, 50.125, 28.375, 34.3, 34.3, 34.3, 34.3, 50.124, 50.125, 28.375, 34.3, 34.3, 34.3, 34.3, 50.124, 50.125]
+    limit_joints: [-1]
+    max_torque_vel_ratio: 0.0
+    low_power_threshold: 5
+    winding_normal_temperature: 110
+    winding_high_temperature: 120
+    winding_ultra_high_temperature: 125
+    driver_normal_temperature: 80
+    driver_high_temperature: 85
+    driver_ultra_high_temperature: 88
+    ankle_y_dist_thres: 0.25
+    ankle_y_single_thres: 0.04
+    ankle_x_single_thres: 0.08
+    stand_adjust_time: 1
+    stand_adjust_thresh: [0.5, 1]
+    should_stop_thresh: [0.01, 0.05]
+    high_speed_enter_vel: 3.5
+    high_speed_exit_vel: 3.2
+    use_ai_odom: true
+    twist_max_v: [1, 0.5, 1, 1.5, 1.2, 2, 2, 1.5, 3.5]
+    twist_max_av: [1, 1, 2, 1.2, 1, 4, 2, 1, 5, 2, 1, 5, 2, 1, 5]
+    twist_low_acc_v_pts: [0.5, 1, 0.5, 1, 0.5, 1, 0.5, 1, 0.5, 1]
+    twist_deadzone: [0.1, 0.1, 0.1]
+    back_v_max: 1.5
+    omega_drop_scale: 2
+    ema_alpha: 0.1
+    ema_alpha_yaw: 0.1
+    pure_spin_lin_eps: 0.05
+    pure_spin_yaw_eps: 0.05
+    pure_spin_yaw_decel_scale: 0.5
+    standstill_des_vel_norm_eps: 0.01
+    standstill_root_pose_error_x: 0.02
+    standstill_root_pose_error_y: 0.0
+    num_path_points: 10
+    dt_path_points: 0.1
+    anchor_motion_latent: [-0.061122, -0.058214, -0.142701, -0.220421, 0.235698, 0.02439, -0.114423, -0.297091, -0.087157,
+      0.167716, -0.041754, 0.060603, 0.134652, -0.22586, 0.053058, 0.219014, 0.10572, -0.277065, -0.206273, -0.263903, -0.177488,
+      0.118788, -0.180686, 0.021864, -0.063772, -0.240114, 0.090101, 0.1274, -0.217493, 0.153686, 0.200738, -0.267439, 0.075899,
+      0.110911, 0.127161, 0.032358, -0.269094, 0.290436, 0.241939, 0.132755, 0.188631, 0.104907, -0.074709, 0.172297, 0.179598,
+      0.118068, 0.080834, -0.163282, -0.016558, -0.17294, -0.075284, -0.02243, -0.332091, -0.148393, 0.109183, -0.238482,
+      0.050017, -0.161844, -0.234787, 0.133149, 0.06641, -0.292733, 0.164113, -0.136523]
+  aux_models: {estimator: assets/policies/h2/traj_loco/2026-05-27_12-32-12_amp_reward_3_feet_contact_force_0_feet_vel_z_5/15000/estimator.onnx}
+control_ui:
+  actions: []

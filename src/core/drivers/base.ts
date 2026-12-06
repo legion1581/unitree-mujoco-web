@@ -17,11 +17,12 @@ import type { Command, EvalConfig, RobotSpec, RemoteActionGroup } from "../types
 
 export abstract class BaseDriver {
   groundStart = false;      // starts lying on the floor (recovery / get-up)
+  hoistHold = false;        // non-balancing pose FSMs need the hoist to hold full standing height / posture
   needsCommand = false;     // consumes the [vx,vy,wz] command
   clipDriven = false;       // plays a fixed reference clip
   maneuver = false;         // single-shot maneuver (jump, get-up, squat)
   /** Set when the robot's FSM would leave this policy (end of a clip / get-up). The worker then hands
-   * over, keeping the robot's current state, to the config's `g1.next_policy` if that pack is imported
+   * over, keeping the robot's current state, to the config's `next_policy` (G1/R1/H2) if that pack is imported
    * (ai_sport auto-switches e.g. 810/811/1001/706 -> 802). */
   done = false;
   /** The policy's own command clamp, [vx-,vx+,vy-,vy+,wz-,wz+] (config

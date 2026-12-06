@@ -96,9 +96,40 @@ export function parsePack(zip: Uint8Array): StoredPack {
   return { id: manifest.baseName, manifest, config, files: kept };
 }
 
+/** Packs are stored as one small manifest row (key = pack id, files: {}) plus one row per file (key
+ * `<pack id>::<path>`), so a big bundle never needs a single giant IndexedDB record. Rows of the older format (one
+ * record holding every file) still load: allPacks keeps their inline files. */
+type StoredFile = { id: string; packId: string; path: string; bytes: Uint8Array };
+
+/** every key that belongs to a pack: its manifest row and its `<id>::…` file rows ("::" sorts before "::\uffff") */
+function packKeys(id: string): [string, IDBKeyRange] {
+  return [id, IDBKeyRange.bound(`${id}::`, `${id}::\uffff`)];
+}
+
+function rwPack(id: string, fill?: (store: IDBObjectStore) => void): Promise<void> {
+  return openDb().then((db) => new Promise<void>((resolve, reject) => {
+    const tr = db.transaction(STORE, "readwrite"), store = tr.objectStore(STORE);
+    for (const k of packKeys(id)) store.delete(k);
+    fill?.(store);
+    tr.oncomplete = () => { db.close(); resolve(); };
+    tr.onerror = () => { db.close(); reject(tr.error); };
+    tr.onabort = () => { db.close(); reject(tr.error); };
+  }));
+}
+
+function writePack(pack: StoredPack): Promise<void> {
+  return rwPack(pack.id, (store) => {
+    store.put({ ...pack, files: {} });
+    for (const [path, bytes] of Object.entries(pack.files)) {
+      const file: StoredFile = { id: `${pack.id}::${path}`, packId: pack.id, path, bytes };
+      store.put(file);
+    }
+  });
+}
+
 export async function importPack(zip: Uint8Array): Promise<StoredPack> {
   const pack = parsePack(zip);
-  await tx("readwrite", (s) => s.put(pack));
+  await writePack(pack);
   return pack;
 }
 
@@ -124,11 +155,15 @@ export async function importAny(zip: Uint8Array): Promise<StoredPack[]> {
 }
 
 export async function allPacks(): Promise<StoredPack[]> {
-  return (await tx<StoredPack[]>("readonly", (s) => s.getAll())) ?? [];
+  const rows = (await tx<(StoredPack | StoredFile)[]>("readonly", (s) => s.getAll())) ?? [];
+  const packs = rows.filter((r): r is StoredPack => "manifest" in r);
+  const byId = new Map(packs.map((p) => [p.id, p]));
+  for (const r of rows) if ("packId" in r) { const p = byId.get(r.packId); if (p) p.files[r.path] = r.bytes; }
+  return packs;
 }
 
 export async function deletePack(id: string): Promise<void> {
-  await tx("readwrite", (s) => s.delete(id));
+  await rwPack(id);
 }
 
 export async function deleteAllPacks(): Promise<void> {

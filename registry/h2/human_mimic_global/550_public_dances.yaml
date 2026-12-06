@@ -1,0 +1,105 @@
+# H2 FSM 550 HumanMimicGlobal: public dance library (402–405), stance decoder while idle; R1 + direction starts each clip
+name: human_mimic_global/550_public_dances
+robot: h2
+family: h2_fw
+source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
+control: {step_dt: 0.02, sim_dt: 0.001}
+policy: {path: assets/policies/h2/human_mimic_global/public/decoder.onnx, num_act: 31}
+h2:
+  firmware: true
+  fsm_id: 550
+  obs_scheme: mimic_playback
+  cfg:
+    gait_button_map:
+    - {mimic_base: button_SELECT_}
+    loco_params:
+    - 0: [1, 0.8, 2]
+    enable_joystick_control: false
+    offline_trajs:
+    - stance/stance.csv: [50, 1, 0, 0, 0, 560]
+    api_combined_list: null
+    over_current_protect: null
+    mask_root_pos_error_frame: null
+    keep_tgt_root_pos_frame: null
+    mask_root_pos_error: false
+    max_root_pos_error: 1.0
+    min_root_pos_error: 0.2
+    head_pitch_positive_scale: 0.3
+    default_head_yaw: 0.0
+    head_smooth_process: 0.1
+    head_pitch_scale: 1.0
+    head_yaw_scale: 1.2
+    mask_wrist: false
+    clear_oip_time: 8
+    clear_oip_duration: 1000
+    joint_power_limit: [0, 0, 0, 1800, 0, 0, 0, 0, 0, 1800, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0]
+    zero_wrist_roll_kp_frame: {stance/stance.csv: -1}
+    latent_dim: 64
+    task_dim: 7
+    num_observations: 75
+    num_actions: 23
+    num_include_obs_steps: 10
+    num_fixed_actions: 6
+    fixed_joint_indices: [19, 20, 21, 26, 27, 28]
+    num_unobserved_dofs: 6
+    unobserved_joint_indices: [19, 20, 21, 26, 27, 28]
+    observation_scale_linear_vel: 0.2
+    observation_scale_angular_vel: 0.2
+    observation_scale_dof_pos: 1.0
+    observation_scale_dof_vel: 0.05
+    observation_clip: 100.0
+    stand_smooth: false
+    remote_command_sampling_frequency: 50.0
+    remote_command_cut_off_frequency: 0.6
+    min_valid_lin_vel: [0.1, 0.1]
+    min_valid_ang_vel: 0.1
+    init_lin_command_bias: [0.05, 0.0]
+    init_ang_command_bias: -0.0
+    twist_decay_step: 0.025
+    min_linx_v: -1
+    action_scale: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    default_joint_q: [-0.2, 0.0, 0.0, 0.4, 0.0, -0.2, -0.2, -0.0, 0.0, 0.4, 0.0, -0.2, 0.0, 0.0, 0.0, 0.14, 0.25, 0.0, 1.0,
+      1.49, 0.0, 0.0, 0.14, -0.25, 0.0, 1.0, -1.49, 0.0, 0.0]
+    joint_kp: [200, 200, 200, 200, 6.66, 81.55, 200, 200, 200, 200, 6.66, 81.55, 99.1, 99.1, 99.1, 99.1, 75.08, 75.08, 75.08,
+      75.08, 14.25, 14.25, 99.1, 75.08, 75.08, 75.08, 75.08, 14.25, 14.25]
+    joint_kd: [10.0, 10.0, 10.0, 10.0, 0.42, 5.19, 10.0, 10.0, 10.0, 10.0, 0.42, 5.19, 6.31, 6.31, 6.31, 6.31, 4.8, 4.8, 4.8,
+      4.8, 0.91, 0.91, 6.31, 4.8, 4.8, 4.8, 4.8, 0.91, 0.91]
+    joint_indices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+      28]
+    imu_local_pos: [-0.03959, -0.00224, 0.13792]
+    control_dt: 0.02
+    joint_tau_limits: [88, 88, 88, 139, 50, 30, 88, 88, 88, 139, 50, 30, 88, 60, 60, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+      20, 20, 20, 20]
+    joint_vel_limit: [32, 32, 32, 20.5, 20, 20, 32, 32, 32, 20.5, 20, 20, 32, 40, 40, 50, 50, 50, 50, 50, 50, 50, 50, 50,
+      50, 50, 50, 50, 50]
+    limit_joints: [-1]
+    max_torque_vel_ratio: 0.6
+    low_power_threshold: 5
+    winding_normal_temperature: 105
+    winding_high_temperature: 110
+    winding_ultra_high_temperature: 115
+    driver_normal_temperature: 80
+    driver_high_temperature: 85
+    driver_ultra_high_temperature: 88
+    transit_length: 0.5
+  aux_models: {stance: assets/policies/h2/human_mimic_global/stance/decoder.onnx}
+  aux_files: {stance: assets/policies/h2/policies/human_mimic_global/stance/stance.csv, m0: assets/policies/h2/policies/human_mimic_global/public/vq_h2_Take_024_Skeleton0_72b6df8d_50hz_head_modified.csv,
+    m1: assets/policies/h2/policies/human_mimic_global/public/vq_h2_Take_074_Skeleton0_d8fa5bd4_50hz_head_modified.csv, m2: assets/policies/h2/policies/human_mimic_global/public/vq_h2_Take_100_Skeleton0_5e8efdc6_50hz_shoulder_head_modified.csv,
+    m3: assets/policies/h2/policies/human_mimic_global/public/vq_h2_YSKJ_JIXIEWU3_001_XX_b433e893_50hz_1_2X_head_modified.csv}
+  playback:
+    stance: stance
+    stance_net: stance
+    motions:
+    - {file: m0, combo: R1+Left, api: 402, fps: 50, start: 3.3, end: 23.22, mask_root_pos: true}
+    - {file: m1, combo: R1+Up, api: 403, fps: 50, start: 0.0, end: 30.0, mask_root_pos: true}
+    - {file: m2, combo: R1+Down, api: 404, fps: 50, start: 5.5, end: 26.1, mask_root_pos: true}
+    - {file: m3, combo: R1+Right, api: 405, fps: 50, start: 1.66, end: 16.83, mask_root_pos: true}
+control_ui:
+  actions:
+  - group: Public dances
+    items:
+    - {combo: R1+Left, label: '402: vq_h2_Take_024_Skeleton0_72b6df8d_50hz_head_modified'}
+    - {combo: R1+Up, label: '403: vq_h2_Take_074_Skeleton0_d8fa5bd4_50hz_head_modified'}
+    - {combo: R1+Down, label: '404: vq_h2_Take_100_Skeleton0_5e8efdc6_50hz_shoulder_head_modified'}
+    - {combo: R1+Right, label: '405: vq_h2_YSKJ_JIXIEWU3_001_XX_b433e893_50hz_1_2X_head_modified'}

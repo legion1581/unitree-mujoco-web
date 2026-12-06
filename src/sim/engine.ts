@@ -183,6 +183,14 @@ export class Engine {
     try { return a.id; } finally { a.delete?.(); }
   }
 
+  sensorData(name: string): Float64Array {
+    const s = (this.model as any).sensor(name);
+    try {
+      const adr = Number(s.adr), dim = Number(s.dim);
+      return (this.data as any).sensordata.slice(adr, adr + dim) as Float64Array;
+    } finally { s.delete?.(); }
+  }
+
   /** |ctrlrange[1]| of the actuator driving `<joint>`, trying both `<joint>`
    * (G1) and `<joint>` minus "_joint" (Go2/R1), 200 fallback. */
   actuatorLim(jointName: string): number {

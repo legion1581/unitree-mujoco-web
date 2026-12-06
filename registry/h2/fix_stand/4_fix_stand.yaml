@@ -1,0 +1,26 @@
+# H2 FSM 4 Fix Stand: firmware measured-pose transition over 3.0 s, then hold
+name: fix_stand/4_fix_stand
+robot: h2
+family: h2_fw
+source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
+control: {step_dt: 0.01, sim_dt: 0.001}
+policy: {path: assets/policies/h2/hybrid_walk/2026-04-19_15-01-43_LinkObs2_HeadGrav/actor_1.onnx, num_act: 31}
+h2:
+  firmware: true
+  fsm_id: 4
+  obs_scheme: pose
+  cfg:
+    default_joint_q: [-0.3, 0.0, 0.0, 0.6, 0.0, -0.3, -0.3, -0.0, 0.0, 0.6, 0.0, -0.3, 0.0, 0.0, 0.0, 0.3, 0.15, 0.0, 0.97,
+      0.15, 0.0, 0.0, 0.3, -0.15, 0.0, 0.97, -0.15, 0.0, 0.0, 0.0, 0.0]
+    joint_kp: [150, 150, 150, 250, 60, 40, 150, 150, 150, 250, 60, 40, 200, 1600, 1600, 90, 60, 20, 60, 4, 4, 4, 90, 60, 20,
+      60, 4, 4, 4, 30, 30]
+    joint_kd: [2.0, 2.0, 2.0, 2.0, 0.3, 0.1, 2.0, 2.0, 2.0, 2.0, 0.3, 0.1, 2.5, 5.0, 5.0, 2.0, 1.0, 0.4, 1.0, 0.2, 0.2, 0.2,
+      2.0, 1.0, 0.4, 1.0, 0.2, 0.2, 0.2, 1.0, 1.0]
+    control_dt: 0.01
+    total_time: 3.0
+    num_total_joints: 31
+    joint_indices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+      28, 29, 30]
+  pose: {kind: fix_stand, total_time: 3.0}
+control_ui:
+  actions: []

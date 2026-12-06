@@ -21,6 +21,10 @@
  *               15 actions (legs + waist); the arms are moved to phase_lock_arm_joint_q and held, wrists 0, head 0.
  *               cmd: vx in [−0.35, 1], vy ±1, wz ±2 scaled by (1 − |vx| / yaw_sensitivity_coef 3); no ramp.
  *               Without the remote's Start toggle the gait / phase slots stay 0 (as captured).
+ *  walk_new     701 dual-IMU 84-value walker; traj_loco 504 latent/path walker + velocity estimator.
+ *  mimic_playback  502/503/550/1100 clip libraries; getup 802 / liedown 803 floor transitions.
+ *  beyond_mimic 100 embedded-reference API motions; teleop_moe 515 eight-expert static default.
+ *  pose         2 Protection, 3 Sit, 4 FixStand, 1101 ReadyBox.
  */
 import { clip, matFromWxyz, matTVec } from "../math";
 import type { Command, EvalConfig, RobotSpec } from "../types";
@@ -28,6 +32,7 @@ import type { Engine } from "../../sim/engine";
 import { OnnxSession } from "../policy";
 import { assetUrl, loadTraj } from "../assets";
 import { BaseDriver } from "./base";
+import { TwistGen } from "./g1_vq";
 
 export interface H2FwCfg {
   firmware?: boolean;
@@ -107,7 +112,7 @@ export class H2HybridWalkDriver extends H2FwBase {
   override reset() {
     super.reset();
     this.cmd.fill(0); this.last.fill(0);
-    this.hist = Array(this.stackDepth).fill(this.frame());
+    this.hist = [];                       // filled with the entry frame at the first tick (after a hand-over too)
   }
 
   private frame(): Float32Array {
@@ -130,6 +135,7 @@ export class H2HybridWalkDriver extends H2FwBase {
                  clip(command[2], -s.max_cmd_ang, s.max_cmd_ang) * s.cmd_ang];
     for (let i = 0; i < 3; i++) this.cmd[i] = f32(this.cmd[i] + fs.cmd_filter_alpha * (tgt[i] - this.cmd[i]));
     const f = this.frame();
+    if (!this.hist.length) this.hist = Array(this.stackDepth).fill(f);
     this.hist.push(f); this.hist.shift();
     const obs = stack(this.hist);
     const a = await this.net.run({ obs: { data: obs, dims: [1, obs.length] } });
@@ -147,7 +153,7 @@ interface PhaseCfg {
   command_obs_scale: number[]; observation_scale_vector: number[]; observation_clip: number;
   policy_action_clip: number; action_scale: number[]; default_joint_q: number[]; joint_kp: number[]; joint_kd: number[];
   unobserved_joint_indices: number[]; arm_joint_indices: number[]; phase_lock_arm_joint_q: number[];
-  command_scale_low: number[]; yaw_sensitivity_coef: number;
+  command_scale_low: number[]; yaw_sensitivity_coef: number; base_gait_f: number; gait_phi_offset: number[];
 }
 
 export class H2PhaseWalkDriver extends H2FwBase {
@@ -159,6 +165,7 @@ export class H2PhaseWalkDriver extends H2FwBase {
   private last: Float32Array;
   private cmd = new Float32Array(3);
   private t = 0;
+  private phaseOn = false;
   private armFrom: number[] = [];
   private headFrom = [0, 0];
   /** backwards speed limit of UpdateRemoteCommand (not in the config) */
@@ -184,11 +191,12 @@ export class H2PhaseWalkDriver extends H2FwBase {
   override reset() {
     super.reset();
     this.cmd.fill(0); this.last.fill(0); this.t = 0;
-    const [q] = this.readQ();
-    this.armFrom = this.c.arm_joint_indices.map((j) => q[j]);
-    this.headFrom = [q[29], q[30]];
-    this.hist = Array(this.stackDepth).fill(this.frame());
+    this.phaseOn = !!this.h.phase_start;
+    this.hist = [];
   }
+
+  override remoteCombos(): string[] { return ["Start"]; }
+  override remote(combo: string) { if (combo === "Start") { this.phaseOn = !this.phaseOn; this.t = 0; } }
 
   private frame(): Float32Array {
     const [q, dq] = this.readQ(), c = this.c, n = this.obsJ.length, sv = c.observation_scale_vector;
@@ -197,7 +205,12 @@ export class H2PhaseWalkDriver extends H2FwBase {
     for (let i = 0; i < 3; i++) f[6 + i] = this.cmd[i] * c.command_obs_scale[i];
     this.obsJ.forEach((j, k) => { f[9 + k] = q[j] - c.default_joint_q[j]; f[9 + n + k] = dq[j]; });
     f.set(this.last, 9 + 2 * n);
-    // gait command (4, scale 0) + phase (2): 0 unless the Start toggle engages the phase gait
+    // gait command (4, scale 0) + the two leg phases (Start toggles these on)
+    if (this.phaseOn) {
+      const off = c.gait_phi_offset, f0 = c.base_gait_f;
+      f[f.length - 2] = Math.sin(2 * Math.PI * (this.t * f0 + off[0]));
+      f[f.length - 1] = Math.sin(2 * Math.PI * (this.t * f0 + off[1]));
+    }
     for (let i = 0; i < f.length; i++) f[i] = clip(f[i] * sv[i], -c.observation_clip, c.observation_clip);
     return f;
   }
@@ -210,6 +223,12 @@ export class H2PhaseWalkDriver extends H2FwBase {
     this.cmd[0] = vx; this.cmd[1] = clip(command[1], -m[1], m[1]);
     this.cmd[2] = f32(clip(command[2], -m[2], m[2]) * Math.max(1 - Math.abs(vx) / c.yaw_sensitivity_coef, 0));
     const f = this.frame();
+    if (!this.hist.length) {              // entry: history = the entry frame, arm / head transitions start here
+      this.hist = Array(this.stackDepth).fill(f);
+      const [q] = this.readQ();
+      this.armFrom = c.arm_joint_indices.map((j) => q[j]);
+      this.headFrom = [q[29], q[30]];
+    }
     this.hist.push(f); this.hist.shift();
     const obs = stack(this.hist);
     const a = await this.net.run({ obs: { data: obs, dims: [1, obs.length] } });
@@ -227,19 +246,681 @@ export class H2PhaseWalkDriver extends H2FwBase {
   }
 }
 
+// ---------------------------------------------------------------------------------------------- 701
+interface WalkNewCfg {
+  num_obs: number; memory_size: number; use_torso_imu: boolean; vel_range: number[];
+  default_dof_pos: number[]; output_scale: number[]; action_scale: number; action_joint_idx: number[];
+  kp: number[]; kd: number[];
+}
+
+/** 701 WalkNew: two IMU frames (secondary/torso first, pelvis second), command, 23 q/dq/last-action blocks. */
+export class H2WalkNewDriver extends H2FwBase {
+  needsCommand = true;
+  private readonly c: WalkNewCfg;
+  private hist: Float32Array[] = [];
+  private last: Float32Array;
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, readonly net: OnnxSession) {
+    super(cfg, spec, eng);
+    const c = this.c = this.h.cfg as unknown as WalkNewCfg;
+    this.setGains(c.default_dof_pos, c.kp, c.kd);
+    this.setHead(0, 40, 1);
+    this.last = new Float32Array(c.action_joint_idx.length);
+    this.stackDepth = c.memory_size;
+    const n = c.action_joint_idx.length;
+    this.frameLayout = [["torso_gyro", 3], ["torso_gravity", 3], ["pelvis_gyro", 3], ["pelvis_gravity", 3],
+      ["cmd", 3], ["q-default", n], ["dq", n], ["last_action", n]];
+    this.actJointNames = c.action_joint_idx.map((j) => this.names[j]);
+    this.velRange = c.vel_range;
+  }
+
+  override reset() {
+    super.reset();
+    this.hist = []; this.last.fill(0);
+  }
+
+  private frame(command: Command): Float32Array {
+    const c = this.c, [q, dq] = this.readQ(), n = c.action_joint_idx.length;
+    const f = new Float32Array(c.num_obs), tq = this.eng.sensorData("secondary_imu_quat");
+    f.set(this.eng.sensorData("secondary_imu_gyro"), 0);
+    f.set(matTVec(matFromWxyz(tq), [0, 0, -1]), 3);
+    f.set(this.gyro(), 6); f.set(this.gravity(), 9);
+    for (let i = 0; i < 3; i++) f[12 + i] = clip(command[i], c.vel_range[2 * i], c.vel_range[2 * i + 1]);
+    c.action_joint_idx.forEach((j, k) => {
+      f[15 + k] = q[j] - c.default_dof_pos[j]; f[15 + n + k] = dq[j];
+    });
+    f.set(this.last, 15 + 2 * n);
+    return f;
+  }
+
+  async step(command: Command): Promise<Float64Array> {
+    const c = this.c, f = this.frame(command);
+    if (!this.hist.length) this.hist = Array(this.stackDepth).fill(f);
+    this.hist.push(f); this.hist.shift();
+    const obs = stack(this.hist), input = this.net.inputNames[0];
+    const a = await this.net.run({ [input]: { data: obs, dims: [1, this.stackDepth, c.num_obs] } });
+    this.last = Float32Array.from(a.subarray(0, c.action_joint_idx.length));
+    this.lastFrame = f; this.lastAction = this.last;
+    const target = Float64Array.from(this.default);
+    c.action_joint_idx.forEach((j, k) => {
+      target[j] = f32(c.default_dof_pos[j] + f32(this.last[k] * c.action_scale * c.output_scale[k]));
+    });
+    return target;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------- mimic family
+/** Rotation helpers (row-major 3×3). */
+type M3 = number[];
+const mmul = (a: M3, b: M3): M3 => {
+  const o = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) o[3 * i + j] += a[3 * i + k] * b[3 * k + j];
+  return o;
+};
+const mT = (a: M3): M3 => [a[0], a[3], a[6], a[1], a[4], a[7], a[2], a[5], a[8]];
+const rz = (a: number): M3 => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+const qmat = (q: ArrayLike<number>): M3 => Array.from(matFromWxyz(q));
+const qyaw = (q: ArrayLike<number>) => Math.atan2(2 * (q[0] * q[3] + q[1] * q[2]), 1 - 2 * (q[2] * q[2] + q[3] * q[3]));
+const qmulc = (a: ArrayLike<number>, b: ArrayLike<number>): number[] => {       // a ⊗ conj(b)
+  const [w1, x1, y1, z1] = [a[0], a[1], a[2], a[3]], [w2, x2, y2, z2] = [b[0], -b[1], -b[2], -b[3]];
+  return [w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+          w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2];
+};
+const smooth = (x: number) => { const t = clip(x, 0, 1); return t * t * (3 - 2 * t); };
+
+interface MimicCfg {
+  num_include_obs_steps: number; observation_scale_angular_vel: number; observation_scale_dof_pos: number;
+  observation_scale_dof_vel: number; observation_clip: number; action_scale: number[];
+  default_joint_q: number[]; joint_kp: number[]; joint_kd: number[];
+  fixed_joint_indices: number[]; unobserved_joint_indices: number[];
+}
+/** FsmPassive's damping row as rt/lowcmd carries it (kp 0): legs 5, ankles 0.2, waist 5 / 0.5 / 0.5, shoulder
+ * pitch / roll 5, shoulder yaw 0.01, elbow 0.2, wrists 0.01, head 5 (bench capture m803 after the lie-down). */
+export const H2_PASSIVE_KD = [5, 5, 5, 5, 0.2, 0.2, 5, 5, 5, 5, 0.2, 0.2, 5, 0.5, 0.5,
+  5, 5, 0.01, 0.2, 0.01, 0.01, 0.01, 5, 5, 0.01, 0.2, 0.01, 0.01, 0.01, 5, 5];
+
+/** The HumanMimic core every "mimic" state shares (FsmHumanMimic and subclasses, FsmHumanMimicGlobal): MNN decoder
+ * net with inputs p_obs (10 × 75, oldest first, the entry frame ×10 at start) and cmd (73), output act (23).
+ *   frame 75 = [gyro·0.2, projected gravity, (q − default)[observed 23], dq·0.05, previous raw act]
+ *   cmd 73   = [VQ latent 64 = columns 0..63 of the clip row, root position error 3 (0 when masked),
+ *               root rotation error 6 = Rz(ψ)ᵀ·(A·R_ref·Rᵀ)·Rz(ψ) as m00 m01 m10 m11 m20 m21]
+ *              R = robot IMU, ψ its yaw, R_ref = clip row columns 67..70 (quat wxyz),
+ *              A = Rz(yaw(q₀ ⊗ conj(q_ref₀))) recorded when the clip starts (RecordRootPoseDelta)
+ *   target   = default_joint_q + act·action_scale on the 23 non-fixed joints.
+ * All of it verified tick-exact against bench captures (m803 lie-down / get-up, r550 dance). */
+abstract class H2MimicBase extends H2FwBase {
+  protected readonly m: MimicCfg;
+  protected readonly obsJ: number[];
+  protected readonly fixed: number[];
+  protected hist: Float32Array[] = [];
+  protected last: Float32Array;
+  protected obsStack: Float32Array = new Float32Array(0);
+  protected align: M3 = rz(0);
+  private refP0 = [0, 0, 0];
+  private refOrigin = [0, 0];
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, readonly nets: Nets, readonly files: Record<string, Traj>) {
+    super(cfg, spec, eng);
+    const m = this.m = this.h.cfg as unknown as MimicCfg;
+    this.fixed = m.fixed_joint_indices;
+    this.obsJ = m.default_joint_q.map((_, i) => i).filter((i) => !m.unobserved_joint_indices.includes(i));
+    this.setGains(m.default_joint_q, m.joint_kp, m.joint_kd);
+    this.setHead(0, 160, 4);
+    this.last = new Float32Array(this.obsJ.length);
+    this.stackDepth = m.num_include_obs_steps;
+    const n = this.obsJ.length;
+    this.frameLayout = [["gyro·0.2", 3], ["projected_gravity", 3], ["q-default", n], ["dq·0.05", n], ["last_action", n]];
+    this.actJointNames = this.obsJ.map((j) => this.names[j]);
+  }
+
+  protected row(t: Traj, k: number): Float32Array {
+    const r = Math.min(Math.max(k, 0), t.nRows - 1);
+    return t.data.subarray(r * t.nCols, (r + 1) * t.nCols);
+  }
+
+  protected mimicFrame(): Float32Array {
+    const [q, dq] = this.readQ(), m = this.m, n = this.obsJ.length;
+    const f = new Float32Array(6 + 3 * n), w = this.gyro(), g = this.gravity();
+    for (let i = 0; i < 3; i++) { f[i] = w[i] * m.observation_scale_angular_vel; f[3 + i] = g[i]; }
+    this.obsJ.forEach((j, k) => {
+      f[6 + k] = (q[j] - m.default_joint_q[j]) * m.observation_scale_dof_pos;
+      f[6 + n + k] = dq[j] * m.observation_scale_dof_vel;
+    });
+    f.set(this.last, 6 + 2 * n);
+    for (let i = 0; i < f.length; i++) f[i] = clip(f[i], -m.observation_clip, m.observation_clip);
+    return f;
+  }
+
+  /** RecordRootPoseDelta: heading alignment of the clip to the robot, from the clip row the playback starts at */
+  protected recordAlign(refRow: Float32Array) {
+    this.align = refRow.length >= 71 ? rz(qyaw(qmulc(this.baseQuat(), refRow.subarray(67, 71)))) : rz(0);
+    this.refP0 = refRow.length >= 67 ? Array.from(refRow.subarray(64, 67)) : [0, 0, 0];
+    this.refOrigin = [this.eng.qpos[this.bqp], this.eng.qpos[this.bqp + 1]];
+  }
+
+  /** cmd = latent + root position error + root rotation error. Public global clips also carry reference head /
+   * wrist columns after the task pose; those are joint targets, not part of the network's cmd. */
+  protected cmdVec(refRow: Float32Array, maskPos = true, maxErr = 1, minErr = 0): Float32Array {
+    const c = new Float32Array(73);
+    c.set(refRow.subarray(0, 64), 0);
+    if (refRow.length < 71) { c.set([1, 0, 0, 1, 0, 0], 67); return c; }
+    if (!maskPos) {
+      const d = refRow.subarray(64, 67), a = this.align;
+      const v = [d[0] - this.refP0[0], d[1] - this.refP0[1], d[2] - this.refP0[2]];
+      const wx = a[0] * v[0] + a[1] * v[1] + a[2] * v[2] + this.refOrigin[0] - this.eng.qpos[this.bqp];
+      const wy = a[3] * v[0] + a[4] * v[1] + a[5] * v[2] + this.refOrigin[1] - this.eng.qpos[this.bqp + 1];
+      const y = qyaw(this.baseQuat()), cy = Math.cos(y), sy = Math.sin(y);
+      let ex = clip(cy * wx + sy * wy, -maxErr, maxErr), ey = clip(-sy * wx + cy * wy, -maxErr, maxErr);
+      if (Math.abs(ex) <= minErr && Math.abs(ey) <= minErr) { ex = 0; ey = 0; }
+      c[64] = ex; c[65] = ey;
+    }
+    const q = this.baseQuat(), R = qmat(q), Y = rz(qyaw(q));
+    const e = mmul(mT(Y), mmul(mmul(this.align, qmat(refRow.subarray(67, 71))), mmul(mT(R), Y)));
+    c[67] = e[0]; c[68] = e[1]; c[69] = e[3]; c[70] = e[4]; c[71] = e[6]; c[72] = e[7];
+    return c;
+  }
+
+  /** one inference: history push, net, raw act kept for the next frame */
+  protected async infer(net: OnnxSession, cmd: Float32Array): Promise<Float32Array> {
+    const f = this.mimicFrame();
+    if (!this.hist.length) this.hist = Array(this.stackDepth).fill(f);
+    this.hist.push(f); this.hist.shift();
+    const pObs = this.obsStack = stack(this.hist);
+    const out = await net.run({ p_obs: { data: pObs, dims: [1, this.stackDepth, f.length] },
+                                cmd: { data: cmd, dims: [1, cmd.length] } });
+    this.last = Float32Array.from(out.subarray(0, this.obsJ.length));
+    this.lastFrame = f; this.lastAction = this.last;
+    return this.last;
+  }
+
+  /** default + act·scale on the policy joints; the rest keeps `base` */
+  protected actTarget(act: Float32Array, base: Float64Array): Float64Array {
+    const t = Float64Array.from(base), m = this.m;
+    this.obsJ.forEach((j, k) => { t[j] = f32(m.default_joint_q[j] + f32(act[k] * m.action_scale[j])); });
+    return t;
+  }
+
+  protected passive() { this.kp.fill(0); this.kd.set(H2_PASSIVE_KD); }
+  protected gains(headKp = 160, headKd = 4) {
+    const m = this.m;
+    for (let i = 0; i < m.joint_kp.length; i++) { this.kp[i] = m.joint_kp[i]; this.kd[i] = m.joint_kd[i]; }
+    for (const j of [29, 30]) { this.kp[j] = headKp; this.kd[j] = headKd; }
+  }
+}
+
+interface TrajLocoCfg extends MimicCfg {
+  anchor_motion_latent: number[]; twist_max_v: number[]; twist_max_av: number[]; twist_low_acc_v_pts: number[];
+  twist_deadzone: number[]; back_v_max: number; omega_drop_scale: number; ema_alpha: number;
+  num_path_points: number; dt_path_points: number; stand_adjust_thresh: [number, number];
+  should_stop_thresh: [number, number]; stand_adjust_time: number;
+}
+
+/** 504 TrajLoco: the 75-value mimic history plus a 163-value latent/path command and a velocity estimator. */
+export class H2TrajLocoDriver extends H2MimicBase {
+  needsCommand = true;
+  private readonly tw: TwistGen;
+  private readonly anchor: Float32Array;
+  private odom = [0, 0];
+  private ticks = 0;
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, nets: Nets, files: Record<string, Traj>) {
+    super(cfg, spec, eng, nets, files);
+    const t = this.h.cfg as unknown as TrajLocoCfg, mv = t.twist_max_v.slice(3, 6);
+    this.tw = new TwistGen({ max_v: mv, max_acc: t.twist_max_av.slice(3, 6),
+      low_acc_pts: t.twist_low_acc_v_pts.slice(2, 4) as [number, number], deadzone: t.twist_deadzone,
+      back_v_max: t.back_v_max, omega_drop_scale: t.omega_drop_scale, ema_alpha: t.ema_alpha,
+      num_path_points: t.num_path_points, dt_path_points: t.dt_path_points });
+    this.anchor = Float32Array.from(t.anchor_motion_latent);
+    this.velRange = [-t.back_v_max, mv[0], -mv[1], mv[1], -mv[2], mv[2]];
+  }
+
+  override reset() {
+    super.reset(); this.gains();
+    this.hist = []; this.last.fill(0); this.odom = [0, 0]; this.ticks = 0; this.done = false;
+  }
+
+  async step(command: Command): Promise<Float64Array> {
+    const tw = this.tw, vr = this.velRange!, mv = tw.c.max_v;
+    const bq = this.baseQuat(), yaw = qyaw(bq), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    if (!this.ticks) { tw.reset(yaw); this.odom = [0, 0]; }
+    const stick = [clip(command[0], vr[0], vr[1]) / mv[0], clip(command[1], vr[2], vr[3]) / mv[1],
+      clip(command[2], vr[4], vr[5]) / mv[2]];
+    const path = tw.update(stick), n = path.length, cmd = new Float32Array(64 + 9 * (n + 1));
+    cmd.set(this.anchor, 0);
+    const R = matFromWxyz(bq);
+    for (let i = 0; i < n; i++) {
+      const dx = path[i][0] - this.odom[0], dy = path[i][1] - this.odom[1], lim = 5 * (0.02 + i * tw.c.dt_path_points);
+      const ct = Math.cos(path[i][2]), st = Math.sin(path[i][2]), rot: number[] = [];
+      for (let r = 0; r < 3; r++) rot.push(R[r] * ct + R[3 + r] * st, -R[r] * st + R[3 + r] * ct);
+      cmd.set([clip(cy * dx + sy * dy, -lim, lim), clip(-sy * dx + cy * dy, -lim, lim), 0, ...rot], 64 + 9 * i);
+    }
+    cmd.set(cmd.slice(64, 73), 64 + 9 * n);
+    const act = await this.infer(this.nets.main, cmd);
+    if (Math.hypot(tw.v[0], tw.v[1], tw.v[2]) <= 0) this.odom = [tw.pose[0], tw.pose[1]];
+    else if (this.nets.estimator) {
+      const e = await this.nets.estimator.run({ p_obs: { data: this.obsStack, dims: [1, this.stackDepth, 75] },
+        cmd: { data: new Float32Array([0.5]), dims: [1, 1] } });
+      const ex = clip(e[0], -8, 8), ey = clip(e[1], -8, 8), wx = ex * cy - ey * sy, wy = ex * sy + ey * cy;
+      if (Math.abs(wx) > 0.01) this.odom[0] += 0.02 * wx;
+      if (Math.abs(wy) > 0.01) this.odom[1] += 0.02 * wy;
+    }
+    this.ticks++;
+    return this.actTarget(act, Float64Array.from(this.default));
+  }
+}
+
+interface PlaybackMotion {
+  file: string; net?: string; combo?: string; api?: number;
+  start?: number; end?: number; fps?: number; mask_root_pos?: boolean;
+}
+interface PlaybackCfg {
+  stance?: string; stance_net?: string; stance_mask_root_pos?: boolean;
+  motions: PlaybackMotion[]; auto_play?: boolean; done_on_end?: boolean; maneuver?: boolean;
+}
+
+/** Shared 50 Hz clip player for FsmHumanMimicGlobal and the other 73-column-command mimic states. A pack can idle
+ * on stance and wait for remote/API motions, play one motion and hold its last row, or chain a whole library. */
+export class H2MimicPlaybackDriver extends H2MimicBase {
+  clipDriven = true;
+  private readonly p: PlaybackCfg;
+  private current = -1;
+  private k = 0;
+  private playing = false;
+  private initialized = false;
+  private pending: number | null = null;
+  private q0 = new Float64Array(31);
+  private head = [0, 0];
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, nets: Nets, files: Record<string, Traj>) {
+    super(cfg, spec, eng, nets, files);
+    this.p = this.h.playback as PlaybackCfg;
+    this.maneuver = !!this.p.maneuver;
+  }
+
+  override remoteCombos(): string[] {
+    return [...new Set(this.p.motions.flatMap((m) => [...(m.combo ? [m.combo] : []),
+      ...(m.api !== undefined ? [`api:${m.api}`] : [])]))];
+  }
+
+  override remote(combo: string) {
+    const i = this.p.motions.findIndex((m) => m.combo === combo || (m.api !== undefined && combo === `api:${m.api}`));
+    if (i >= 0 && !this.playing) this.pending = i;
+  }
+
+  override reset() {
+    super.reset();
+    this.gains();
+    this.hist = []; this.last.fill(0); this.done = false;
+    this.current = this.p.stance ? -1 : 0;
+    this.playing = !this.p.stance; this.initialized = false; this.pending = null;
+  }
+
+  private motionRows(m: PlaybackMotion): [number, number] {
+    const t = this.files[m.file], fps = m.fps ?? 50;
+    const first = Math.max(0, Math.min(t.nRows - 1, Math.round((m.start ?? 0) * fps)));
+    const last = m.end && m.end > 0 ? Math.max(first, Math.min(t.nRows - 1, Math.round(m.end * fps))) : t.nRows - 1;
+    return [first, last];
+  }
+
+  private selectMotion(i: number) {
+    const m = this.p.motions[i];
+    this.current = i; this.k = this.motionRows(m)[0]; this.playing = true;
+    this.q0 = Float64Array.from(this.readQ()[0]);
+    this.head = [this.q0[29], this.q0[30]];
+    this.recordAlign(this.row(this.files[m.file], this.k));
+  }
+
+  private selectStance() {
+    this.current = -1; this.playing = false;
+    const t = this.files[this.p.stance!];
+    this.q0 = Float64Array.from(this.readQ()[0]);
+    this.head = [this.q0[29], this.q0[30]];
+    this.recordAlign(this.row(t, 0));
+  }
+
+  async step(): Promise<Float64Array> {
+    if (!this.initialized) {
+      this.initialized = true;
+      if (this.current < 0) this.selectStance(); else this.selectMotion(this.current);
+    }
+    if (this.pending !== null) { const i = this.pending; this.pending = null; this.selectMotion(i); }
+    const stance = this.current < 0, m = stance ? null : this.p.motions[this.current];
+    const t = this.files[stance ? this.p.stance! : m!.file];
+    const last = stance ? 0 : this.motionRows(m!)[1];
+    this.k = Math.min(this.k, last);
+    const ref = this.row(t, this.k);
+    const netRole = stance ? this.p.stance_net : m!.net;
+    const net = this.nets[netRole || "main"] ?? this.nets.main;
+    const cmd = this.cmdVec(ref, stance ? !!this.p.stance_mask_root_pos : m!.mask_root_pos !== false,
+      (this.h.cfg.max_root_pos_error as number | undefined) ?? 1,
+      (this.h.cfg.min_root_pos_error as number | undefined) ?? 0);
+    const act = await this.infer(net, cmd);
+    const base = Float64Array.from(this.default);
+    for (const j of this.fixed) base[j] = this.q0[j];
+    const target = this.actTarget(act, base);
+
+    if (ref.length >= 79) {
+      const c = this.h.cfg as unknown as { mask_wrist?: boolean; head_pitch_positive_scale?: number;
+        head_pitch_scale?: number; head_yaw_scale?: number; head_smooth_process?: number };
+      if (!c.mask_wrist) for (let i = 0; i < 6; i++) target[this.fixed[i]] = ref[73 + i];
+      const hp = ref[71] * (ref[71] > 0 ? (c.head_pitch_positive_scale ?? 1) : 1) * (c.head_pitch_scale ?? 1);
+      const hy = ref[72] * (c.head_yaw_scale ?? 1), tau = c.head_smooth_process ?? 0;
+      const a = tau > 0 ? 1 - Math.exp(-0.02 / tau) : 1;
+      this.head[0] += a * (hp - this.head[0]); this.head[1] += a * (hy - this.head[1]);
+      target[29] = this.head[0]; target[30] = this.head[1];
+    }
+
+    if (this.playing && ++this.k > last) {
+      if (this.p.auto_play && this.current + 1 < this.p.motions.length) this.selectMotion(this.current + 1);
+      else {
+        this.playing = false; this.k = last;
+        if (this.p.done_on_end && this.current === this.p.motions.length - 1) this.done = true;
+        else if (this.p.stance) this.selectStance();
+      }
+    }
+    return target;
+  }
+}
+
+interface GetupBlock {
+  /** clip role per lying side */
+  faceup: string; facedown: string;
+  /** web start: lying pose (31 joints) + base quat per side, the side this pack starts on */
+  start: "faceup" | "facedown"; start_q: Record<string, number[]>; start_quat: Record<string, number[]>;
+  pre_ticks: number; blend_ticks: number;
+}
+
+/** 802 FsmGetup. Entry: pre_ticks (250) of q_cmd = (1 − n/N)·q_measured + (n/N)·default_joint_q (head kp 40 kd 1),
+ * then the get-up clip of the side the robot lies on; its first blend_ticks (30) blend from the joint positions
+ * measured at the first clip tick to the policy target with smoothstep(n/29), the wrists stay where they were
+ * measured. When the clip ends the scheduler switches to HybridWalk (next_policy). */
+export class H2GetupDriver extends H2MimicBase {
+  groundStart = true; maneuver = true;
+  private readonly g: GetupBlock;
+  private pre = 0;
+  private clip: Traj | null = null;
+  private k = 0;
+  private q0: Float64Array = new Float64Array(31);
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, nets: Nets, files: Record<string, Traj>) {
+    super(cfg, spec, eng, nets, files);
+    this.g = this.h.getup as GetupBlock;
+  }
+
+  override reset() {
+    const g = this.g, all = Array.from({ length: this.eng.model.nbody }, (_, i) => i).filter((i) => i !== 0);
+    this.seat(g.start_q[g.start], g.start_quat[g.start], all, 0.02);
+    this.pre = 0; this.k = 0; this.clip = null; this.hist = []; this.last.fill(0); this.done = false;
+    this.gains(40, 1);
+  }
+
+  async step(): Promise<Float64Array> {
+    const g = this.g, m = this.m, [q] = this.readQ();
+    if (this.pre <= g.pre_ticks) {                     // InitializeRobot: measured → default
+      const a = this.pre / g.pre_ticks, t = new Float64Array(31);
+      for (let j = 0; j < 31; j++) t[j] = (1 - a) * q[j] + a * (j < 29 ? m.default_joint_q[j] : 0);
+      this.pre++;
+      this.lastFrame = this.mimicFrame();
+      return t;
+    }
+    if (!this.clip) {                                  // SelectGetupTrajectory: lying on the back = gravity x < 0
+      this.clip = this.files[this.gravity()[0] < 0 ? g.faceup : g.facedown];
+      this.recordAlign(this.row(this.clip, 0));
+      this.q0 = Float64Array.from(q); this.k = 0;
+      this.gains(160, 4);
+    }
+    const act = await this.infer(this.nets.main, this.cmdVec(this.row(this.clip, this.k)));
+    const base = Float64Array.from(this.default);
+    for (const j of this.fixed) base[j] = this.q0[j];
+    const want = this.actTarget(act, base), e = smooth(this.k / (g.blend_ticks - 1));
+    for (const j of this.obsJ) want[j] = this.q0[j] + e * (want[j] - this.q0[j]);
+    if (++this.k >= this.clip.nRows) this.done = true;
+    return want;
+  }
+}
+
+interface LiedownBlock { clip: string }
+
+/** 803 FsmLiedown: plays its lie-down clip from standing (no blend), then FsmPassive: kp 0 and the damping row. */
+export class H2LiedownDriver extends H2MimicBase {
+  maneuver = true;
+  private readonly l: LiedownBlock;
+  private k = -1;
+  private q0: Float64Array = new Float64Array(31);
+  private limp = false;
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, nets: Nets, files: Record<string, Traj>) {
+    super(cfg, spec, eng, nets, files);
+    this.l = this.h.liedown as LiedownBlock;
+  }
+
+  override reset() {
+    this.gains(); this.setStand();
+    super.reset();
+    this.k = -1; this.hist = []; this.last.fill(0); this.limp = false; this.done = false;
+  }
+  /** web start: the walker's standing pose (the state is entered from HybridWalk / PhaseWalk on the robot) */
+  private setStand() {
+    const st = this.h.stand_q as number[] | undefined;
+    if (st) for (let i = 0; i < st.length; i++) this.default[i] = st[i];
+  }
+
+  override remoteCombos(): string[] { return this.h.getup_policy ? ["Get up"] : []; }
+  override remote(combo: string) {
+    if (combo === "Get up" && this.limp && this.h.getup_policy) { this.nextPolicy = this.h.getup_policy as string; this.done = true; }
+  }
+  nextPolicy?: string;
+
+  async step(): Promise<Float64Array> {
+    const t = this.files[this.l.clip], [q] = this.readQ();
+    if (this.limp) { this.lastFrame = this.mimicFrame(); return Float64Array.from(q); }
+    if (this.k < 0) { this.recordAlign(this.row(t, 0)); this.q0 = Float64Array.from(q); this.k = 0; this.gains(); }
+    const act = await this.infer(this.nets.main, this.cmdVec(this.row(t, this.k)));
+    const base = new Float64Array(31);
+    for (const j of this.fixed) base[j] = this.q0[j];
+    const want = this.actTarget(act, base);
+    if (++this.k >= t.nRows) { this.limp = true; this.passive(); }
+    return want;
+  }
+}
+
+/** 515 Teleop's eight-expert decoder, evaluated with the static default motion's zero latent and identity root task. */
+export class H2TeleopDriver extends H2MimicBase {
+  clipDriven = true;
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, nets: Nets, files: Record<string, Traj>) {
+    super(cfg, spec, eng, nets, files);
+    this.nets.expert0 = this.nets.main;
+  }
+
+  override reset() {
+    super.reset(); this.gains();
+    this.hist = []; this.last.fill(0); this.done = false;
+  }
+
+  async step(): Promise<Float64Array> {
+    const f = this.mimicFrame();
+    if (!this.hist.length) this.hist = Array(this.stackDepth).fill(f);
+    this.hist.push(f); this.hist.shift();
+    const pObs = this.obsStack = stack(this.hist), cmd = new Float32Array(73);
+    cmd.set([1, 0, 0, 1, 0, 0], 67);
+    const logits = await this.nets.router.run({ obs: { data: cmd, dims: [1, 73] } });
+    const max = Math.max(...logits), exps = Array.from(logits, (x) => Math.exp(x - max));
+    const sum = exps.reduce((a, b) => a + b, 0), outputs: Float32Array[] = [];
+    for (let i = 0; i < 8; i++) {
+      outputs.push(await this.nets[`expert${i}`].run({ p_obs: { data: pObs, dims: [1, this.stackDepth, 75] },
+        cmd: { data: cmd, dims: [1, 73] } }));
+    }
+    this.last.fill(0);
+    for (let e = 0; e < 8; e++) for (let j = 0; j < this.last.length; j++) this.last[j] += exps[e] / sum * outputs[e][j];
+    this.lastFrame = f; this.lastAction = this.last;
+    return this.actTarget(this.last, Float64Array.from(this.default));
+  }
+}
+
+interface BeyondMetadata {
+  joint_names: string[]; obs_joint_names: string[]; act_joint_names: string[];
+  joint_stiffness: number[]; joint_damping: number[]; default_joint_pos: number[]; action_scale: number[];
+  total_steps: number;
+}
+interface BeyondBlock {
+  metadata: BeyondMetadata; api_id: number; start: number; end: number; ground_start?: boolean;
+}
+
+/** 100 BeyondMimic. The net embeds its reference motion: one call produces the reference at time_step, the next
+ * consumes it in obs = [ref q/dq(62), anchor rot6d(6), torso gyro(3), q/dq(23), last action(31)]. */
+export class H2BeyondDriver extends H2FwBase {
+  maneuver = true;
+  private readonly b: BeyondBlock;
+  private readonly m: BeyondMetadata;
+  private readonly aj: number[];
+  private readonly obs: { spec: number; net: number }[];
+  private readonly open: string[];
+  private readonly scale: Float64Array;
+  private last = new Float32Array(31);
+  private tick = 0;
+  private needSeat = false;
+  private readonly zero = new Float32Array(148);
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, readonly net: OnnxSession) {
+    super(cfg, spec, eng);
+    this.b = this.h.beyond as BeyondBlock; this.m = this.b.metadata;
+    this.open = (this.h.cfg as unknown as { open_loop_joints: string[] }).open_loop_joints;
+    this.aj = this.m.act_joint_names.map((n) => this.names.indexOf(n));
+    this.obs = this.m.obs_joint_names.map((n, net) => ({ spec: this.names.indexOf(n), net, name: n }))
+      .filter((j) => !this.open.includes(j.name)).map(({ spec, net }) => ({ spec, net }));
+    for (let i = 0; i < this.aj.length; i++) {
+      const j = this.aj[i];
+      this.default[j] = this.m.default_joint_pos[i]; this.kp[j] = this.m.joint_stiffness[i]; this.kd[j] = this.m.joint_damping[i];
+    }
+    this.scale = Float64Array.from(this.m.action_scale);
+    this.groundStart = !!this.b.ground_start;
+    this.actJointNames = this.aj.map((j) => this.names[j]);
+    this.frameLayout = [["reference_q", 31], ["reference_dq", 31], ["anchor_rot6d", 6], ["torso_gyro", 3],
+      ["q-default", this.obs.length], ["dq", this.obs.length], ["last_action", 31]];
+  }
+
+  override reset() {
+    if (this.groundStart) {
+      const all = Array.from({ length: this.eng.model.nbody }, (_, i) => i).filter((i) => i !== 0);
+      this.seat(this.default, [Math.SQRT1_2, 0, -Math.SQRT1_2, 0], all, 0.02);
+    } else super.reset();
+    this.last.fill(0); this.tick = this.b.start; this.done = false; this.needSeat = !this.groundStart;
+  }
+
+  async step(): Promise<Float64Array> {
+    const t = Math.min(this.tick, this.b.end), ts = { data: new Float32Array([t]), dims: [1, 1] };
+    const ref = await this.net.runAll({ obs: { data: this.zero, dims: [1, 148] }, time_step: ts });
+    const rp = ref.joint_pos, rv = ref.joint_vel;
+    if (this.needSeat) {
+      const q0 = Float64Array.from(this.default);
+      this.m.joint_names.forEach((name, i) => { q0[this.names.indexOf(name)] = rp[i]; });
+      this.seat(q0, ref.body_quat_w.subarray(0, 4), this.feet, 0.002);
+      this.needSeat = false;
+    }
+    const tq = this.eng.sensorData("secondary_imu_quat");
+    const anchor = ref.body_quat_w.subarray(7 * 4, 8 * 4), rot = mmul(mT(qmat(tq)), qmat(anchor));
+    const obs = new Float32Array(148);
+    obs.set(rp, 0); obs.set(rv, 31); obs.set([rot[0], rot[1], rot[3], rot[4], rot[6], rot[7]], 62);
+    obs.set(this.eng.sensorData("secondary_imu_gyro").map((v) => v * 0.25), 68);
+    const [q, dq] = this.readQ();
+    this.obs.forEach(({ spec, net }, k) => {
+      obs[71 + k] = q[spec] - this.m.default_joint_pos[net]; obs[94 + k] = dq[spec] * 0.05;
+    });
+    obs.set(this.last, 117);
+    const out = await this.net.runAll({ obs: { data: obs, dims: [1, 148] }, time_step: ts });
+    this.last = Float32Array.from(out.actions.subarray(0, 31)); this.lastFrame = obs; this.lastAction = this.last;
+    const target = Float64Array.from(this.default);
+    for (let i = 0; i < this.aj.length; i++) target[this.aj[i]] = f32(this.m.default_joint_pos[i] + f32(this.last[i] * this.scale[i]));
+    for (const name of this.open) {
+      const j = this.names.indexOf(name), r = this.m.joint_names.indexOf(name);
+      if (j >= 0 && r >= 0) target[j] = rp[r];
+    }
+    if (++this.tick > this.b.end) this.done = true;
+    return target;
+  }
+}
+
+interface PoseBlock {
+  kind: "fix_stand" | "sit" | "protection" | "ready_box";
+  total_time: number; target?: number[]; kp?: number[]; kd?: number[];
+}
+
+/** Non-neural firmware states: smooth measured-pose → target transition, then hold. */
+export class H2PoseDriver extends H2FwBase {
+  hoistHold = true;
+  private readonly p: PoseBlock;
+  private q0 = new Float64Array(31);
+  private pose = new Float64Array(31);
+  private ticks = 0;
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine) {
+    super(cfg, spec, eng);
+    this.p = this.h.pose as PoseBlock;
+    const c = this.h.cfg as unknown as { default_joint_q?: number[]; joint_kp?: number[]; joint_kd?: number[];
+      joint_kp_ankle?: number; joint_kd_ankle?: number; hip_pitch_des?: number; knee_des?: number;
+      ankle_pitch_des?: number; elbow_pitch_des?: number; shoulder_roll_des?: number; shuolder_yaw_des?: number };
+    if (this.p.kp) this.kp.set(this.p.kp);
+    if (this.p.kd) this.kd.set(this.p.kd);
+    if (c.joint_kp) this.kp.set(c.joint_kp);
+    if (c.joint_kd) this.kd.set(c.joint_kd);
+    if (c.joint_kp_ankle !== undefined) {
+      this.kp.fill(100); this.kd.fill(5);
+      for (const j of [4, 5, 10, 11]) { this.kp[j] = c.joint_kp_ankle; this.kd[j] = c.joint_kd_ankle ?? 0.2; }
+    }
+    if (this.p.target) this.default.set(this.p.target);
+    else if (c.default_joint_q) this.default.set(c.default_joint_q);
+  }
+
+  override reset() {
+    super.reset();
+    this.q0 = Float64Array.from(this.readQ()[0]); this.pose = Float64Array.from(this.default);
+    const c = this.h.cfg as unknown as { hip_pitch_des?: number; knee_des?: number; ankle_pitch_des?: number;
+      elbow_pitch_des?: number; shoulder_roll_des?: number; shuolder_yaw_des?: number };
+    if (this.p.kind === "sit" || this.p.kind === "protection") {
+      for (const j of [0, 6]) this.pose[j] = c.hip_pitch_des ?? this.pose[j];
+      for (const j of [3, 9]) this.pose[j] = c.knee_des ?? this.pose[j];
+      for (const j of [5, 11]) this.pose[j] = c.ankle_pitch_des ?? this.pose[j];
+    }
+    if (this.p.kind === "protection") {
+      for (const j of [18, 25]) this.pose[j] = c.elbow_pitch_des ?? 0;
+      for (const j of [16, 23]) this.pose[j] = c.shoulder_roll_des ?? 0;
+      for (const j of [17, 24]) this.pose[j] = c.shuolder_yaw_des ?? 1.5;
+    }
+    this.ticks = 0; this.done = false;
+  }
+
+  async step(): Promise<Float64Array> {
+    const dt = this.cfg.control.step_dt, s = smooth(this.ticks * dt / this.p.total_time);
+    const target = new Float64Array(31);
+    for (let j = 0; j < 31; j++) target[j] = this.q0[j] + s * (this.pose[j] - this.q0[j]);
+    this.lastAction = Float32Array.from(target);
+    this.ticks++;
+    return target;
+  }
+}
+
 // ---------------------------------------------------------------------------------------------- factory
 export async function makeH2FwDriver(cfg: EvalConfig, spec: RobotSpec, eng: Engine): Promise<BaseDriver> {
   const h = h2fw(cfg);
+  if (h.obs_scheme === "pose") return new H2PoseDriver(cfg, spec, eng);
   const url = (p: string) => assetUrl(p).replace(/\.mnn$/, ".onnx");
   const net = await OnnxSession.load(url(cfg.policy.path));
   const aux: Nets = {};
   for (const [role, p] of Object.entries(h.aux_models ?? {})) if (p) aux[role] = await OnnxSession.load(url(p));
   const files: Record<string, Traj> = {};
   for (const [role, p] of Object.entries(h.aux_files ?? {})) if (p) files[role] = await loadTraj(p);
+  const nets: Nets = { main: net, ...aux };
   switch (h.obs_scheme) {
     case "hybrid_walk": return new H2HybridWalkDriver(cfg, spec, eng, net);
     case "phase_walk": return new H2PhaseWalkDriver(cfg, spec, eng, net);
+    case "walk_new": return new H2WalkNewDriver(cfg, spec, eng, net);
+    case "traj_loco": return new H2TrajLocoDriver(cfg, spec, eng, nets, files);
+    case "beyond_mimic": return new H2BeyondDriver(cfg, spec, eng, net);
+    case "teleop_moe": return new H2TeleopDriver(cfg, spec, eng, nets, files);
+    case "mimic_playback": return new H2MimicPlaybackDriver(cfg, spec, eng, nets, files);
+    case "getup": return new H2GetupDriver(cfg, spec, eng, nets, files);
+    case "liedown": return new H2LiedownDriver(cfg, spec, eng, nets, files);
   }
-  void aux; void files;
   throw new Error(`${cfg.name}: unknown h2 obs_scheme '${h.obs_scheme}'`);
 }

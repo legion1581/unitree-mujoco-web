@@ -1,0 +1,74 @@
+# H2 FSM 515 Teleop MoE: archived: raw-trajectory encoder is not reproduced; zero-latent playback is not a valid static stance
+name: teleop/515_moe_stance
+robot: h2
+family: h2_fw
+source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
+control: {step_dt: 0.02, sim_dt: 0.001}
+policy: {path: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_0.onnx, num_act: 31}
+h2:
+  firmware: true
+  fsm_id: 515
+  obs_scheme: teleop_moe
+  cfg:
+    policy_files:
+    - moe_router: [../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_router.mnn, button_START_]
+    - moe_expert0: [../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_0.mnn, button_dummy_]
+    - moe_expert1: [../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_1.mnn, button_dummy_]
+    - moe_expert2: [../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_2.mnn, button_dummy_]
+    - moe_expert3: [../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_3.mnn, button_dummy_]
+    - moe_expert4: [../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_4.mnn, button_dummy_]
+    - moe_expert5: [../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_5.mnn, button_dummy_]
+    - moe_expert6: [../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_6.mnn, button_dummy_]
+    - moe_expert7: [../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_7.mnn, button_dummy_]
+    encoder_file: ../policies/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_encoder.mnn
+    smpl_encoder_file: ''
+    smpl_history_steps: 10
+    smpl_obs_size: 82
+    default_traj_file: ../policies/teleop/default.csv
+    transit_length: 1
+    motion_latent_dim: 64
+    history_frame_offsets: [-1, 0]
+    mask_root_pos_error: true
+    num_observations: 75
+    num_actions: 23
+    num_fixed_actions: 6
+    num_unobserved_dofs: 6
+    num_include_obs_steps: 10
+    observation_scale_linear_vel: 0.2
+    observation_scale_angular_vel: 0.2
+    observation_scale_dof_pos: 1.0
+    observation_scale_dof_vel: 0.05
+    observation_clip: 10.0
+    action_scale: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
+      1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    default_joint_q: [-0.2, 0.0, 0.0, 0.4, 0.0, -0.2, -0.2, -0.0, 0.0, 0.4, 0.0, -0.2, 0.0, 0.0, 0.0, 0.14, 0.25, 0.0, 1.0,
+      1.49, 0.0, 0.0, 0.14, -0.25, 0.0, 1.0, -1.49, 0.0, 0.0]
+    joint_kp: [200, 200, 200, 200, 6.66, 81.55, 200, 200, 200, 200, 6.66, 81.55, 99.1, 99.1, 99.1, 99.1, 75.08, 75.08, 75.08,
+      75.08, 14.25, 14.25, 99.1, 75.08, 75.08, 75.08, 75.08, 14.25, 14.25]
+    joint_kd: [10.0, 10.0, 10.0, 10.0, 0.42, 5.19, 10.0, 10.0, 10.0, 10.0, 0.42, 5.19, 6.31, 6.31, 6.31, 6.31, 4.18, 4.18,
+      4.18, 4.18, 0.91, 0.91, 6.31, 4.18, 4.18, 4.18, 4.18, 0.91, 0.91]
+    joint_indices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+      28]
+    fixed_joint_indices: [19, 20, 21, 26, 27, 28]
+    unobserved_joint_indices: [19, 20, 21, 26, 27, 28]
+    imu_local_pos: [-0.03959, -0.00224, 0.13792]
+    control_dt: 0.02
+    joint_tau_limits: [88, 88, 88, 139, 50, 30, 88, 88, 88, 139, 50, 30, 88, 60, 60, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+      20, 20, 20, 20]
+    joint_vel_limit: [32, 32, 32, 20.5, 20, 20, 32, 32, 32, 20.5, 20, 20, 32, 40, 40, 50, 50, 50, 50, 50, 50, 50, 50, 50,
+      50, 50, 50, 50, 50]
+    limit_joints: [-1]
+    max_torque_vel_ratio: 0.6
+    low_power_threshold: -1
+    winding_normal_temperature: 115
+    winding_high_temperature: 120
+    winding_ultra_high_temperature: 125
+    driver_normal_temperature: 90
+    driver_high_temperature: 95
+    driver_ultra_high_temperature: 98
+  aux_models: {router: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_router.onnx, expert1: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_1.onnx,
+    expert2: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_2.onnx, expert3: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_3.onnx,
+    expert4: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_4.onnx, expert5: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_5.onnx,
+    expert6: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_6.onnx, expert7: assets/policies/h2/teleop/hs_moe8/2026-06-12_20-28-58_hsphere_moe_decoder_expert_7.onnx}
+control_ui:
+  actions: []

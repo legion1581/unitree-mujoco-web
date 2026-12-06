@@ -67,5 +67,6 @@ h2:
     remote_command_cut_off_frequency: 0.6
     init_lin_command_bias: [0.0, 0.0]
     init_ang_command_bias: 0.0
+  phase_start: true
 control_ui:
   actions: []

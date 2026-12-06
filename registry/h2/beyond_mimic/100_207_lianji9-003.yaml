@@ -1,0 +1,74 @@
+# H2 FSM 100 BeyondMimic: API 207, embedded reference rows 50–543; H2-Plus-only checkpoint, not compatible with the standard H2 model
+name: beyond_mimic/100_207_lianji9-003
+robot: h2
+family: h2_fw
+source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
+control: {step_dt: 0.02, sim_dt: 0.001}
+policy: {path: assets/policies/h2/beyond_mimic/lianji9-003.onnx, num_act: 31}
+h2:
+  firmware: true
+  fsm_id: 100
+  obs_scheme: beyond_mimic
+  cfg:
+    metadata_file: ../policies/beyond_mimic/policy_metadata.q1j8p1qc.yaml
+    start_idx: 150
+    control_dt: 0.02
+    anchor_index_ref: 7
+    use_torso_imu: true
+    open_loop_joints: [left_wrist_roll_joint, left_wrist_pitch_joint, left_wrist_yaw_joint, right_wrist_roll_joint, right_wrist_pitch_joint,
+      right_wrist_yaw_joint, head_pitch_joint, head_yaw_joint]
+    joint_order: [left_hip_pitch_joint, left_hip_roll_joint, left_hip_yaw_joint, left_knee_joint, left_ankle_roll_joint, left_ankle_pitch_joint,
+      right_hip_pitch_joint, right_hip_roll_joint, right_hip_yaw_joint, right_knee_joint, right_ankle_roll_joint, right_ankle_pitch_joint,
+      waist_yaw_joint, waist_roll_joint, waist_pitch_joint, left_shoulder_pitch_joint, left_shoulder_roll_joint, left_shoulder_yaw_joint,
+      left_elbow_joint, left_wrist_roll_joint, left_wrist_pitch_joint, left_wrist_yaw_joint, right_shoulder_pitch_joint, right_shoulder_roll_joint,
+      right_shoulder_yaw_joint, right_elbow_joint, right_wrist_roll_joint, right_wrist_pitch_joint, right_wrist_yaw_joint,
+      head_pitch_joint, head_yaw_joint]
+    head_pitch_positive_scale: 1.0
+    default_head_yaw: 0.0
+    head_smooth_process: 0.0
+    head_scale: 1.0
+  next_policy: traj_loco/504_traj_loco
+  beyond:
+    metadata:
+      run_path: lianji9-003
+      joint_names: [left_hip_pitch_joint, right_hip_pitch_joint, waist_yaw_joint, left_hip_roll_joint, right_hip_roll_joint,
+        waist_roll_joint, left_hip_yaw_joint, right_hip_yaw_joint, waist_pitch_joint, left_knee_joint, right_knee_joint, left_shoulder_pitch_joint,
+        right_shoulder_pitch_joint, left_ankle_roll_joint, right_ankle_roll_joint, left_shoulder_roll_joint, right_shoulder_roll_joint,
+        left_ankle_pitch_joint, right_ankle_pitch_joint, left_shoulder_yaw_joint, right_shoulder_yaw_joint, left_elbow_joint,
+        right_elbow_joint, left_wrist_roll_joint, right_wrist_roll_joint, left_wrist_pitch_joint, right_wrist_pitch_joint,
+        left_wrist_yaw_joint, right_wrist_yaw_joint]
+      joint_stiffness: [634, 634, 99.1, 634, 634, 198, 634, 634, 198, 634, 634, 99.1, 99.1, 6.66, 6.66, 75.1, 75.1, 81.6,
+        81.6, 75.1, 75.1, 75.1, 75.1, 75.1, 75.1, 14.3, 14.3, 14.3, 14.3]
+      joint_damping: [40.3, 40.3, 6.31, 40.3, 40.3, 12.6, 40.3, 40.3, 12.6, 40.3, 40.3, 6.31, 6.31, 0.424, 0.424, 4.78, 4.78,
+        5.19, 5.19, 4.78, 4.78, 4.78, 4.78, 4.78, 4.78, 0.907, 0.907, 0.907, 0.907]
+      default_joint_pos: [-0.2, -0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.4, 0.14, 0.14, 0.0, 0.0, 0.25, -0.25, -0.2,
+        -0.2, 0.0, -0.0, 1.0, 1.0, 1.49, -1.49, -0.0, -0.0, 0.0, 0.0]
+      command_names: motion
+      observation_names: [command, motion_anchor_ori_b, base_ang_vel, joint_pos, joint_vel, actions]
+      action_scale: [0.118, 0.118, 0.303, 0.118, 0.118, 0.151, 0.118, 0.118, 0.151, 0.118, 0.118, 0.303, 0.303, 0.665, 0.665,
+        0.18, 0.18, 0.184, 0.184, 0.18, 0.18, 0.18, 0.18, 0.18, 0.18, 0.439, 0.439, 0.439, 0.439]
+      reference_steps: 0.0
+      total_steps: 544.0
+      proprioceptive_history: 0.0
+      act_joint_names: [left_hip_pitch_joint, right_hip_pitch_joint, waist_yaw_joint, left_hip_roll_joint, right_hip_roll_joint,
+        waist_roll_joint, left_hip_yaw_joint, right_hip_yaw_joint, waist_pitch_joint, left_knee_joint, right_knee_joint, left_shoulder_pitch_joint,
+        right_shoulder_pitch_joint, left_ankle_roll_joint, right_ankle_roll_joint, left_shoulder_roll_joint, right_shoulder_roll_joint,
+        left_ankle_pitch_joint, right_ankle_pitch_joint, left_shoulder_yaw_joint, right_shoulder_yaw_joint, left_elbow_joint,
+        right_elbow_joint, left_wrist_roll_joint, right_wrist_roll_joint, left_wrist_pitch_joint, right_wrist_pitch_joint,
+        left_wrist_yaw_joint, right_wrist_yaw_joint]
+      obs_joint_names: [left_hip_pitch_joint, right_hip_pitch_joint, waist_yaw_joint, left_hip_roll_joint, right_hip_roll_joint,
+        waist_roll_joint, left_hip_yaw_joint, right_hip_yaw_joint, waist_pitch_joint, left_knee_joint, right_knee_joint, left_shoulder_pitch_joint,
+        right_shoulder_pitch_joint, left_ankle_roll_joint, right_ankle_roll_joint, left_shoulder_roll_joint, right_shoulder_roll_joint,
+        left_ankle_pitch_joint, right_ankle_pitch_joint, left_shoulder_yaw_joint, right_shoulder_yaw_joint, left_elbow_joint,
+        right_elbow_joint, left_wrist_roll_joint, right_wrist_roll_joint, left_wrist_pitch_joint, right_wrist_pitch_joint,
+        left_wrist_yaw_joint, right_wrist_yaw_joint]
+      act_joint_ids: [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0,
+        19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0]
+      obs_joint_ids: [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0,
+        19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0]
+    api_id: 207
+    start: 50
+    end: 543
+    ground_start: false
+control_ui:
+  actions: []

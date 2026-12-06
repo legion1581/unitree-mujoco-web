@@ -1,0 +1,24 @@
+# H2 FSM 1101 ReadyBox: shipping pose captured from the firmware: bent elbows, head down, then hold
+name: ready_box/1101_ready_box
+robot: h2
+family: h2_fw
+source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
+control: {step_dt: 0.02, sim_dt: 0.001}
+policy: {path: assets/policies/h2/hybrid_walk/2026-04-19_15-01-43_LinkObs2_HeadGrav/actor_1.onnx, num_act: 31}
+h2:
+  firmware: true
+  fsm_id: 1101
+  obs_scheme: pose
+  cfg: {}
+  pose:
+    kind: ready_box
+    total_time: 1.0
+    target: [-0.1301, -0.0054, 0.0557, 0.2063, 0.0042, 0.5221, -0.1307, 0.0083, -0.0524, 0.2066, -0.0042, 0.5224, 0.0008,
+      0.0013, -0.0004, 0.0222, 0.0521, 0.0122, 1.4323, 0.1634, 0.1161, 0.2147, 0.0211, -0.0474, -0.0077, 1.4317, -0.1799,
+      0.1184, -0.2347, 0.7583, 0.0142]
+    kp: [200, 200, 200, 200, 0, 0, 200, 200, 200, 200, 0, 0, 99.1, 99.1, 198.2, 99.1, 75.08, 75.08, 75.08, 75.08, 14.25, 14.25,
+      99.1, 75.08, 75.08, 75.08, 75.08, 14.25, 14.25, 20, 20]
+    kd: [10, 10, 10, 10, 0.42, 5.19, 10, 10, 10, 10, 0.42, 5.19, 6.31, 6.31, 12.62, 6.31, 4.8, 4.8, 4.8, 4.8, 0.91, 0.91,
+      6.31, 4.8, 4.8, 4.8, 4.8, 0.91, 0.91, 1, 1]
+control_ui:
+  actions: []
