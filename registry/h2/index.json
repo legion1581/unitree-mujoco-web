@@ -107,7 +107,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.q1j8p1qc.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_120_q1j8p1qc.yaml",
       "note": "BeyondMimic \u2014 API 120, embedded reference rows 75\u2013353; goes down to the floor and gets back up",
       "fsm_id": 100
@@ -118,7 +118,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.zt1yqp5x.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_121_zt1yqp5x.yaml",
       "note": "BeyondMimic \u2014 API 121, embedded reference rows 150\u2013272",
       "fsm_id": 100
@@ -129,7 +129,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.ynqwrkjh.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_122_ynqwrkjh.yaml",
       "note": "BeyondMimic \u2014 API 122, embedded reference rows 150\u2013345",
       "fsm_id": 100
@@ -140,7 +140,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.sv3i9miy.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_123_sv3i9miy.yaml",
       "note": "BeyondMimic \u2014 API 123, embedded reference rows 150\u2013387",
       "fsm_id": 100
@@ -151,7 +151,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.mhkhbrxt.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_126_mhkhbrxt.yaml",
       "note": "BeyondMimic \u2014 API 126, embedded reference rows 150\u2013326",
       "fsm_id": 100
@@ -162,7 +162,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.3xogak7v.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_127_3xogak7v.yaml",
       "note": "BeyondMimic \u2014 API 127, embedded reference rows 150\u2013287",
       "fsm_id": 100
@@ -173,7 +173,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.vp2bwh36.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_128_vp2bwh36.yaml",
       "note": "BeyondMimic \u2014 API 128, embedded reference rows 150\u2013369",
       "fsm_id": 100
@@ -184,7 +184,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.s6m39du2.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_129_s6m39du2.yaml",
       "note": "BeyondMimic \u2014 API 129, embedded reference rows 150\u2013431",
       "fsm_id": 100
@@ -195,7 +195,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.fe3yrkl7.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_130_fe3yrkl7.yaml",
       "note": "BeyondMimic \u2014 API 130, embedded reference rows 150\u2013308",
       "fsm_id": 100
@@ -206,7 +206,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/2025-12-19_22-49-53_BY_TIYUE_001_H2P.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_153_19_22-49-53_BY_TIYUE_001_H2P.yaml",
       "note": "BeyondMimic \u2014 API 153, embedded reference rows 150\u2013326",
       "fsm_id": 100
@@ -217,7 +217,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/2025-12-19_22-50-03_BY_TIYUE_002_H2P.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_154_19_22-50-03_BY_TIYUE_002_H2P.yaml",
       "note": "BeyondMimic \u2014 API 154, embedded reference rows 150\u2013345",
       "fsm_id": 100
@@ -239,7 +239,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/2025-12-21_03-11-50_SZ_ZHUTUIHENGTI_002_H2P.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_176_21_03-11-50_SZ_ZHUTUIHENGTI_002_H2P.yaml",
       "note": "BeyondMimic \u2014 API 176, embedded reference rows 150\u2013369",
       "fsm_id": 100
@@ -250,7 +250,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/2025-12-21_03-13-00_SZ_ZHUTUIHENGTI_004_H2P.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_177_21_03-13-00_SZ_ZHUTUIHENGTI_004_H2P.yaml",
       "note": "BeyondMimic \u2014 API 177, embedded reference rows 150\u2013340",
       "fsm_id": 100
@@ -261,7 +261,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/2025-12-21_03-36-10_SZ_ZUHEQUAN_001_H2P.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_178_21_03-36-10_SZ_ZUHEQUAN_001_H2P.yaml",
       "note": "BeyondMimic \u2014 API 178, embedded reference rows 150\u2013355",
       "fsm_id": 100
@@ -272,7 +272,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.j4qqlz4t.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_180_j4qqlz4t.yaml",
       "note": "BeyondMimic \u2014 API 180, embedded reference rows 570\u20132836; 45 s routine",
       "fsm_id": 100
@@ -283,7 +283,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/policy.xyibyijj.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_181_xyibyijj.yaml",
       "note": "BeyondMimic \u2014 API 181, embedded reference rows 500\u20132679; 44 s routine",
       "fsm_id": 100
@@ -294,7 +294,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/lianji6-003.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_204_lianji6-003.yaml",
       "note": "BeyondMimic \u2014 API 204, embedded reference rows 50\u2013437",
       "fsm_id": 100
@@ -305,7 +305,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/lianji3-008.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_205_lianji3-008.yaml",
       "note": "BeyondMimic \u2014 API 205, embedded reference rows 60\u2013587",
       "fsm_id": 100
@@ -316,7 +316,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/lianji2-006_new.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_206_lianji2-006.yaml",
       "note": "BeyondMimic \u2014 API 206, embedded reference rows 55\u2013549",
       "fsm_id": 100
@@ -327,7 +327,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/lianji9-003.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_207_lianji9-003.yaml",
       "note": "BeyondMimic \u2014 API 207, embedded reference rows 50\u2013543",
       "fsm_id": 100
@@ -338,7 +338,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/kuaisupao-001.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_208_kuaisupao-001.yaml",
       "note": "BeyondMimic \u2014 API 208, embedded reference rows 50\u2013363",
       "fsm_id": 100
@@ -349,7 +349,7 @@
       "robot": "h2_bm",
       "dof": 31,
       "policy": "assets/policies/h2/beyond_mimic/lianji7-001.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/beyond_mimic/100_209_lianji7-001.yaml",
       "note": "BeyondMimic \u2014 API 209, embedded reference rows 50\u2013559",
       "fsm_id": 100
@@ -419,6 +419,17 @@
       "config": "registry/h2/traj_loco/504_traj_loco.yaml",
       "note": "TrajLoco \u2014 latent/path locomotion with learned velocity estimation; exposed directly in the web policy list",
       "fsm_id": 504
+    },
+    {
+      "name": "beyond_mimic/100_beyond_mimic",
+      "family": "h2_fw",
+      "robot": "h2_bm",
+      "dof": 31,
+      "policy": "assets/policies/h2/traj_loco/2026-05-27_12-32-12_amp_reward_3_feet_contact_force_0_feet_vel_z_5/15000/decoder.onnx",
+      "runnable": true,
+      "config": "registry/h2/beyond_mimic/100_beyond_mimic.yaml",
+      "note": "BeyondMimic \u2014 API library (22 clips, SetPunchApi 120\u2013209): walks on 504 TrajLoco (sticks) between clips",
+      "fsm_id": 100
     },
     {
       "name": "getup/802_faceup",

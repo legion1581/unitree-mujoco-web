@@ -142,6 +142,15 @@ the root-rotation term relative to the default trajectory's attitude. Head kp 30
 
 ### BeyondMimic
 
+**Web pack: `beyond_mimic/100_beyond_mimic`, an API library.** Between clips it idles on the 504 TrajLoco walker
+(where the firmware goes after each clip; the sticks walk). Each Moves button (`api:<id>`, grouped as Kicks & jumps /
+Moves / Combos / Long) seats the robot in its clip's reference state at its current position and heading, plays the
+clip and returns to the walker from the last state. A press during a clip queues the next clip. 155 is left out.
+The 22 single-clip packs below are archived (same driver). The duplicate pairs 126/153, 122/154 and 128/155 are the
+same motions, trained separately. Web deviation: the wrists are held at 0. The references roll the forearms (left
+wrist roll averages −0.4 to −0.75, against the policy's own default of +0.4), which twists the wrist-roll link
+visibly on this model. The H2 Plus wrist and hand frames are identical to the H2's.
+
 `beyond_mimic/100_<api>_*` (22 packs, API 120–209 without 155) run on **`h2_bm`**: the same H2 bundle compiled from
 `scene_bm.xml` → `h2_bm.xml`, which differs from `h2.xml` only by per-joint **armature = stiffness / (2π·10 Hz)²** from
 the BeyondMimic metadata (hips / knees 0.160 kg·m², waist 0.025 / 0.050, shoulders 0.025 / 0.019, elbows and wrist

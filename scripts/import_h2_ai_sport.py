@@ -163,6 +163,7 @@ def main():
     # armature = stiffness / (2*pi*10 Hz)^2 -> 22 of 23 clips complete offline. Not: 155 (an aerial, feet 2 m up). ----
     bc = yload(os.path.join(pol, "beyond_mimic", "fsm_cfg.yaml"))
     ba = yload(os.path.join(pol, "beyond_mimic", "api_id.yaml"))
+    bm_clips, bm_nets = [], {}
     for row in ba["models"]:
         for api_id, metadata_ref in row.items():
             md = yload(os.path.join(pol, "beyond_mimic", os.path.basename(metadata_ref)))
@@ -174,12 +175,17 @@ def main():
             start, end = rule.get("range", ba["api"]["default"]["range"])
             if end < 0: end = int(md["total_steps"]) + end
             tag = stem.replace("policy.", "").replace("2025-12-", "")
+            if api_id not in BEYOND_FAIL:
+                bm_nets[f"bm_{api_id}"] = net(f"../policies/beyond_mimic/{model_file}")
+                bm_clips.append({"api": api_id, "net": f"bm_{api_id}", "metadata": md, "start": start, "end": end,
+                                 "ground_start": api_id == 120})
+            # single-clip packs: archived, superseded by the API library pack below (same driver, same clips)
             pack(f"beyond_mimic/100_{api_id}_{tag}", 100, "beyond_mimic",
                  net(f"../policies/beyond_mimic/{model_file}"), "BeyondMimic",
                  f"API {api_id}, embedded reference rows {start}–{end}" + BEYOND_NOTE.get(api_id, ""), bc,
                  extra={"next_policy": "traj_loco/504_traj_loco",
                         "beyond": {"metadata": md, "api_id": api_id, "start": start, "end": end,
-                                   "ground_start": api_id == 120}}, runnable=api_id not in BEYOND_FAIL, robot="h2_bm")
+                                   "ground_start": api_id == 120}}, runnable=False, robot="h2_bm")
 
     # ---- Non-neural pose FSMs (a tiny walking ONNX is carried as the pack checkpoint but not loaded). Archived
     # (runnable: false): open-loop joint PD without balance (Run() reads no IMU), gantry-only states — not useful in
@@ -219,6 +225,31 @@ def main():
     pack("traj_loco/504_traj_loco", 504, "traj_loco", net(tc["policy_files"][0]["traj_loco"][0]), "TrajLoco",
          "latent/path locomotion with learned velocity estimation; exposed directly in the web policy list", tc,
          aux={"estimator": net(tc["policy_files"][1]["traj_loco_estimator"][0])})
+
+    # ---- 100 BeyondMimic as an API library: idles on the 504 walker (where the firmware goes after each clip);
+    # each API button plays its clip from where the robot stands, then back to the walker. Labels: clip-name
+    # translations (TIYUE jump kick, ZHUTUIHENGTI support-leg side kick, ZUHEQUAN punch combo, lianji combo,
+    # kuaisupao sprint) and, for the run-id clips, what the reference does (120 floor + get-up, 180/181 45 s
+    # routines); the other run-id clips are unnamed "Move". 126 / 153, 122 / 154 and 128 / 155 are the same
+    # motions (separately trained). ----
+    bm_names = {120: "Floor & get up", 122: "Jump kick 1", 126: "Jump kick 2", 153: "Jump kick 3",
+                154: "Jump kick 4", 128: "Aerial kick", 176: "Side kick 1", 177: "Side kick 2",
+                178: "Punch combo", 204: "Combo 1", 205: "Combo 2", 206: "Combo 3", 207: "Combo 4", 209: "Combo 5",
+                208: "Sprint 12 m", 180: "Routine 1", 181: "Routine 2"}
+    bm_groups = [("Kicks & jumps", [122, 126, 153, 154, 128, 176, 177]), ("Moves", [121, 123, 127, 129, 130]),
+                 ("Combos", [178, 204, 205, 206, 207, 209]), ("Long", [180, 181, 208, 120])]
+    have = {c["api"] for c in bm_clips}
+    bm_actions = [{"group": g, "items": [{"combo": f"api:{a}", "label": f"{bm_names.get(a, 'Move')} · {a}"}
+                                         for a in apis if a in have]} for g, apis in bm_groups]
+    assert sorted(a for _, apis in bm_groups for a in apis if a in have) == sorted(have)
+    pack("beyond_mimic/100_beyond_mimic", 100, "beyond_library", net(tc["policy_files"][0]["traj_loco"][0]),
+         "BeyondMimic", f"API library ({len(bm_clips)} clips, SetPunchApi 120–209): walks on 504 TrajLoco (sticks) "
+         "between clips", bc,
+         aux={"estimator": net(tc["policy_files"][1]["traj_loco_estimator"][0]), **bm_nets},
+         extra={"idle": {"firmware": True, "fsm_id": 504, "obs_scheme": "traj_loco", "cfg": tc},
+                # web: wrists held at 0 (the references roll the forearms against the policy's own default pose)
+                "wrists": "zero", "clips": bm_clips},
+         actions=bm_actions, robot="h2_bm")
 
     # ---- 802 Getup / 803 Liedown (the same 73-cmd decoder and reference format as HumanMimic) ----
     gu = yload(os.path.join(pol, "getup", "fsm_getup_config.yaml"))

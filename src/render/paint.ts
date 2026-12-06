@@ -283,16 +283,18 @@ const AS2_RULES: Rule[] = [
 // ---- H2 (official unitree.com/H2 renders and launch photos: satin pearl-silver shell over head, torso, pelvis, arms,
 // thighs and shins; black waist band, hip-joint housings, ankles, feet and hands; a lighter warm-pearl face) --------------------------------------------------------------------------------------------------
 const H2_SILVER: Paint = { color: 0xa2a6ad, finish: "pearl" };      // shell (#d4d6da lit … #9a9ea5 shade in photos)
-const H2_FACE: Paint = { color: 0xcfcccf, finish: "satin" };        // face: soft warm pearl, a shade lighter than the shell
+// head shell (face + cranium, one part): the photos' lilac-tinted pearl (cheek ~#b6afba, lit ~#d7cfda), glossy
+const H2_FACE: Paint = { color: 0xbab5c6, finish: "pearl" };
+const H2_EAR: Paint = { color: 0x86888f, finish: "satin" };         // ear discs: darker grey than the shell
 const H2_BLACK: Paint = { color: 0x1d1e21, finish: "satin" };       // waist band, hip housings, ankle links
 const H2_HAND: Paint = { color: 0x202124, finish: "rubber" };       // black hands (glove-like)
 const H2_SHOE: Paint = { color: 0x18191c, finish: "rubber" };       // feet / soles
 
 /** head_yaw_link.stl frame: face toward +x. The model's face is a smooth featureless mannequin shell; painted-on
  * eyes read as a mask, so it stays plain. The raised ear discs (centre x 0.013, z 0.031, r 27 mm, |y| > 0.061)
- * take the body silver, as on the robot. */
+ * are a darker grey, as on the robot. */
 const H2_HEAD_REGIONS: Region[] = [
-  { paint: H2_SILVER, test: (x, y, z, nx, ny) => Math.abs(y) > 0.061 && Math.abs(ny) > 0.5 && Math.hypot(x - 0.013, z - 0.031) < 0.027 },
+  { paint: H2_EAR, test: (x, y, z, nx, ny) => Math.abs(y) > 0.061 && Math.abs(ny) > 0.5 && Math.hypot(x - 0.013, z - 0.031) < 0.027 },
 ];
 
 // black accent where the upper arm tucks under the shoulder cap

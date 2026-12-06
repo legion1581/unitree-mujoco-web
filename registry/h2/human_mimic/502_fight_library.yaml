@@ -155,6 +155,7 @@ h2:
       offset: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     getup: {front: getup_front, back: getup_back, combo: L2+Up, fps: 50}
+    ref_wrists: true
     motions:
     - {file: m0, api: 0, fps: 50, mask_root_pos: true, combo: R1+Up}
     - {file: m1, api: 1, fps: 50, mask_root_pos: true, combo: R1+Left}

@@ -863,6 +863,10 @@ interface BeyondMetadata {
 }
 interface BeyondBlock {
   metadata: BeyondMetadata; api_id: number; start: number; end: number; ground_start?: boolean;
+  /** "ref" (firmware: open-loop wrists follow the reference) | "zero" (web: wrists held at 0 — the retargeted
+   * references roll the forearms the opposite way to the policy's own default pose, which twists the wrist-roll
+   * link visibly on this model) */
+  wrists?: "ref" | "zero";
 }
 
 /** 100 BeyondMimic, the way the firmware runs it (bench captures b123 / b153, MNN I/O of FSM 100). The net embeds
@@ -893,12 +897,16 @@ export class H2BeyondDriver extends H2FwBase {
   private tick = 0;
   private needSeat = false;
   private align: M3 | null = null;
+  private readonly zeroWrists: boolean;
+  /** seat the clip at this heading instead of the reference's (the library starts clips where the robot stands) */
+  keepYaw: number | null = null;
 
   constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, readonly net: OnnxSession) {
     super(cfg, spec, eng);
     this.b = this.h.beyond as BeyondBlock; this.m = this.b.metadata;
     const m = this.m;
     this.open = (this.h.cfg as unknown as { open_loop_joints: string[] }).open_loop_joints;
+    this.zeroWrists = (this.b.wrists ?? this.h.wrists) === "zero";
     this.aj = m.act_joint_names.map((n) => this.names.indexOf(n));
     this.obsJ = m.obs_joint_names.map((n) => this.names.indexOf(n));
     this.defBy = new Map(m.joint_names.map((n, i) => [n, m.default_joint_pos[i]]));
@@ -930,6 +938,8 @@ export class H2BeyondDriver extends H2FwBase {
     this.last.fill(0); this.tick = this.b.start; this.done = false; this.needSeat = true; this.align = null;
   }
 
+  private isWrist(name: string) { return this.zeroWrists && name.includes("wrist"); }
+
   private ref(t: number) {
     const ts = { data: new Float32Array([Math.min(t, this.m.total_steps - 1)]), dims: [1, 1] };
     return this.net.runAll({ obs: { data: this.zero, dims: [1, this.nObs] }, time_step: ts });
@@ -942,19 +952,27 @@ export class H2BeyondDriver extends H2FwBase {
     const ref = refs[0], rp = ref.joint_pos;
     if (this.needSeat) {
       const q0 = Float64Array.from(this.default);
-      m.joint_names.forEach((name, i) => { const j = this.names.indexOf(name); if (j >= 0) q0[j] = rp[i]; });
+      m.joint_names.forEach((name, i) => { const j = this.names.indexOf(name); if (j >= 0) q0[j] = this.isWrist(name) ? 0 : rp[i]; });
+      // the library keeps the robot's heading: rotate the reference root (pose and world velocity) about z
+      const q = ref.body_quat_w.subarray(0, 4), dy = this.keepYaw === null ? 0 : this.keepYaw - qyaw(q);
+      const c = Math.cos(dy / 2), s = Math.sin(dy / 2);
+      const qs = [c * q[0] - s * q[3], c * q[1] - s * q[2], c * q[2] + s * q[1], c * q[3] + s * q[0]];
       // ground starts (the get-up clip) lie in their first frame: drop onto every body, not just the feet
       const drop = this.groundStart ? Array.from({ length: this.eng.model.nbody }, (_, i) => i).filter((i) => i !== 0) : this.feet;
-      this.seat(q0, ref.body_quat_w.subarray(0, 4), drop, 0.002);
+      this.seat(q0, qs, drop, 0.002);
       // BeyondMimic resets into the reference STATE: joint velocities, root linear velocity (world) and root angular
       // velocity (world in the net, body-local in the free joint). Starting from rest on a moving frame is out of
       // distribution (offline: 123 falls from rest, completes when seated with velocities).
       const qv = this.eng.qvel;
-      m.joint_names.forEach((name, i) => { const j = this.names.indexOf(name); if (j >= 0 && this.vadr[j] >= 0) qv[this.vadr[j]] = ref.joint_vel[i]; });
-      const Rb = qmat(ref.body_quat_w.subarray(0, 4)), w = ref.body_ang_vel_w.subarray(0, 3);
+      m.joint_names.forEach((name, i) => {
+        const j = this.names.indexOf(name);
+        if (j >= 0 && this.vadr[j] >= 0 && !this.isWrist(name)) qv[this.vadr[j]] = ref.joint_vel[i];
+      });
+      const Rb = qmat(ref.body_quat_w.subarray(0, 4)), w = ref.body_ang_vel_w.subarray(0, 3), v = ref.body_lin_vel_w;
+      const Ry = rz(dy);
       for (let i = 0; i < 3; i++) {
-        qv[this.bqv + i] = ref.body_lin_vel_w[i];
-        qv[this.bqv + 3 + i] = Rb[i] * w[0] + Rb[3 + i] * w[1] + Rb[6 + i] * w[2];   // Rᵀ·ω
+        qv[this.bqv + i] = Ry[3 * i] * v[0] + Ry[3 * i + 1] * v[1] + Ry[3 * i + 2] * v[2];
+        qv[this.bqv + 3 + i] = Rb[i] * w[0] + Rb[3 + i] * w[1] + Rb[6 + i] * w[2];   // Rᵀ·ω (body-local: heading-free)
       }
       this.eng.forward();
       this.needSeat = false;
@@ -976,7 +994,7 @@ export class H2BeyondDriver extends H2FwBase {
     this.aj.forEach((j, i) => { target[j] = f32((this.defBy.get(this.names[j]) ?? 0) + f32(this.last[i] * this.scale[i])); });
     for (const name of this.open) {
       const j = this.names.indexOf(name), r = m.joint_names.indexOf(name);
-      if (j >= 0 && r >= 0) target[j] = rp[r];
+      if (j >= 0 && r >= 0) target[j] = this.isWrist(name) ? 0 : rp[r];
     }
     if (++this.tick > this.b.end) this.done = true;
     return target;
@@ -1067,6 +1085,85 @@ export class H2PoseDriver extends H2FwBase {
   }
 }
 
+// ---------------------------------------------------------------------------------------------- 100 library
+interface BeyondClip extends Omit<BeyondBlock, "api_id"> { api: number; net: string }
+
+/** FSM 100 as an API library: the firmware plays one clip per entry (`SetPunchApi {"data":[api]}`, API 120–209)
+ * and then switches to 504 TrajLoco. Here the pack idles on that 504 walker (sticks), and each API button seats
+ * the robot in its clip's reference state where it stands (keeping its heading), plays it with the firmware
+ * BeyondMimic observation, and returns to the walker from the clip's last state. */
+export class H2BeyondLibraryDriver extends H2FwBase {
+  needsCommand = true;
+  private readonly idle: H2TrajLocoDriver;
+  private readonly clips: BeyondClip[];
+  private readonly made = new Map<number, H2BeyondDriver>();
+  private clip: H2BeyondDriver | null = null;
+  private queued: number | null = null;
+
+  constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, readonly nets: Nets, files: Record<string, Traj>) {
+    super(cfg, spec, eng);
+    this.clips = this.h.clips as BeyondClip[];
+    const idle = this.h.idle as H2FwCfg;
+    this.idle = new H2TrajLocoDriver({ ...cfg, h2: idle } as EvalConfig, spec, eng,
+      { main: nets.main, ...(nets.estimator ? { estimator: nets.estimator } : {}) }, files);
+    this.velRange = this.idle.velRange;
+  }
+
+  private sub(api: number): H2BeyondDriver {
+    let d = this.made.get(api);
+    if (!d) {
+      const c = this.clips.find((x) => x.api === api)!;
+      const h2 = { ...this.h, obs_scheme: "beyond_mimic", beyond: { ...c, api_id: c.api } };
+      d = new H2BeyondDriver({ ...this.cfg, h2 } as EvalConfig, this.spec, this.eng, this.nets[c.net]);
+      this.made.set(api, d);
+    }
+    return d;
+  }
+
+  private adopt(d: BaseDriver) {
+    this.kp = Float64Array.from(d.kp); this.kd = Float64Array.from(d.kd); this.default = Float64Array.from(d.default);
+    this.lastFrame = d.lastFrame; this.lastAction = d.lastAction; this.frameLayout = d.frameLayout;
+    this.actJointNames = d.actJointNames; this.stackDepth = d.stackDepth;
+  }
+
+  override reset() {
+    this.clip = null; this.queued = null; this.maneuver = false; this.clipDriven = false;
+    this.idle.homeXY = this.homeXY; this.idle.reset(); this.adopt(this.idle);
+  }
+
+  override remoteCombos(): string[] { return this.clips.map((c) => `api:${c.api}`); }
+
+  /** like the firmware, a new API is taken only between clips (pressed during one, it plays next) */
+  override remote(combo: string) {
+    const api = Number(combo.replace(/^api:/, ""));
+    if (this.clips.some((c) => c.api === api)) this.queued = api;
+  }
+
+  async step(command: Command): Promise<Float64Array> {
+    if (!this.clip && this.queued !== null) {
+      const d = this.sub(this.queued); this.queued = null;
+      const b = this.bqp;
+      d.homeXY = [this.eng.qpos[b], this.eng.qpos[b + 1]];
+      d.keepYaw = qyaw(this.eng.qpos.subarray(b + 3, b + 7));
+      d.reset();                                  // seats on its first step
+      this.clip = d; this.maneuver = true; this.clipDriven = true;
+    }
+    if (this.clip) {
+      const target = await this.clip.step();
+      this.adopt(this.clip);
+      if (this.clip.done) {                       // back to the walker from the clip's last state (no re-seat)
+        const qpos = Float64Array.from(this.eng.qpos), qvel = Float64Array.from(this.eng.qvel);
+        this.idle.reset(); this.eng.qpos.set(qpos); this.eng.qvel.set(qvel); this.eng.forward();
+        this.clip = null; this.maneuver = false; this.clipDriven = false;
+      }
+      return target;
+    }
+    const target = await this.idle.step(command);
+    this.adopt(this.idle);
+    return target;
+  }
+}
+
 // ---------------------------------------------------------------------------------------------- factory
 export async function makeH2FwDriver(cfg: EvalConfig, spec: RobotSpec, eng: Engine): Promise<BaseDriver> {
   const h = h2fw(cfg);
@@ -1084,6 +1181,7 @@ export async function makeH2FwDriver(cfg: EvalConfig, spec: RobotSpec, eng: Engi
     case "walk_new": return new H2WalkNewDriver(cfg, spec, eng, net);
     case "traj_loco": return new H2TrajLocoDriver(cfg, spec, eng, nets, files);
     case "beyond_mimic": return new H2BeyondDriver(cfg, spec, eng, net);
+    case "beyond_library": return new H2BeyondLibraryDriver(cfg, spec, eng, nets, files);
     case "teleop_moe": return new H2TeleopDriver(cfg, spec, eng, nets, files);
     case "mimic_playback": return new H2MimicPlaybackDriver(cfg, spec, eng, nets, files);
     case "getup": return new H2GetupDriver(cfg, spec, eng, nets, files);
