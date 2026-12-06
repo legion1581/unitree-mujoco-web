@@ -360,7 +360,7 @@
       "robot": "h2",
       "dof": 31,
       "policy": "assets/policies/h2/hybrid_walk/2026-04-19_15-01-43_LinkObs2_HeadGrav/actor_1.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/fix_stand/4_fix_stand.yaml",
       "note": "Fix Stand \u2014 firmware measured-pose transition over 3.0 s, then hold (no balance: runs on the hoist)",
       "fsm_id": 4
@@ -371,7 +371,7 @@
       "robot": "h2",
       "dof": 31,
       "policy": "assets/policies/h2/hybrid_walk/2026-04-19_15-01-43_LinkObs2_HeadGrav/actor_1.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/sit/3_sit.yaml",
       "note": "Sit \u2014 firmware measured-pose transition over 5.0 s, then hold (no balance: runs on the hoist)",
       "fsm_id": 3
@@ -382,7 +382,7 @@
       "robot": "h2",
       "dof": 31,
       "policy": "assets/policies/h2/hybrid_walk/2026-04-19_15-01-43_LinkObs2_HeadGrav/actor_1.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/protection/2_protection.yaml",
       "note": "Protection \u2014 firmware measured-pose transition over 5.0 s, then hold (no balance: runs on the hoist)",
       "fsm_id": 2
@@ -393,7 +393,7 @@
       "robot": "h2",
       "dof": 31,
       "policy": "assets/policies/h2/hybrid_walk/2026-04-19_15-01-43_LinkObs2_HeadGrav/actor_1.onnx",
-      "runnable": true,
+      "runnable": false,
       "config": "registry/h2/ready_box/1101_ready_box.yaml",
       "note": "ReadyBox \u2014 shipping pose captured from the firmware: bent elbows, head down, then hold",
       "fsm_id": 1101

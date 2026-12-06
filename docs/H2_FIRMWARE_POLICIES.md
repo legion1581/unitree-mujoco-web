@@ -6,7 +6,7 @@ decrypted firmware config verbatim under `h2.cfg`); registry `registry/h2/` (gen
 `assets/policies/h2/` (gitignored, from your own module tree).
 
     python3 scripts/import_h2_ai_sport.py --src <.../unitree/module/ai_sport>
-    node scripts/build-packs.mjs --robot h2          # -> policy-packs/h2-all.zip (47 packs, ~285 MB)
+    node scripts/build-packs.mjs --robot h2          # -> policy-packs/h2-all.zip (42 packs, ~293 MB)
 
 `--src` is the module directory holding `fsm/`, `policies/` and `offline_trajectories/`. FMX-wrapped configs are
 decrypted on the fly (`scripts/fmx.py`); `.mnn` nets are converted with `scripts/mnn_graph_to_onnx.py`, `.onnx` nets
@@ -40,7 +40,7 @@ joint space.
 
 | id | state | stock reachability | in the web |
 |---|---|---|---|
-| 1 / 2 / 3 / 4 | Passive / Protection / Sit / FixStand | unconditional | 2, 3, 4 as pose packs (auto-hoist); Passive = the damping row 803 ends in |
+| 1 / 2 / 3 / 4 | Passive / Protection / Sit / FixStand | unconditional | 2, 3, 4 archived (gantry pose states); Passive = the damping row 803 ends in |
 | 100 | BeyondMimic | blocked (`fsm_scheduler.yaml` `block`); 601 / 701 / 703 → 100 registered | 22 packs on the `h2_bm` model (1 archived), see below |
 | 502 | HumanMimic (fight library) | not registered + blocked | runnable pack: stick-driven guard-stance walk + 19 motions |
 | 503 | HumanMimic2 (older public dances) | not registered + blocked | runnable pack |
@@ -51,7 +51,7 @@ joint space.
 | 701 | WalkNew | SetFsmId | runnable pack |
 | 703 | PhaseWalk | SetFsmId | 3 packs (+1 archived) |
 | 802 / 803 | Getup / Liedown | SetFsmId | 2 + 2 packs |
-| 1100 / 1101 | Inbox / ReadyBox | SetFsmId | 3 packs + 1 |
+| 1100 / 1101 | Inbox / ReadyBox | SetFsmId | 3 packs (1101 archived) |
 
 502 = HumanMimic is stated by the firmware itself (`fsm_inbox_config.yaml`: "502=KHumanMimic"); the stock scheduler
 registers neither 502 nor 503, the web runs both directly.
@@ -122,8 +122,7 @@ Cooldowns apply only to remote combos and only with `enable_cooling` (off by def
 `fix_stand/4_fix_stand` (3.0 s), `sit/3_sit` (5.0 s), `protection/2_protection` (5.0 s), `ready_box/1101_ready_box`
 (the shipping pose: bent elbows, head down): measured pose → firmware target, then hold. Their `Run()` reads no IMU:
 open-loop joint PD, gantry states — on the floor the real robot topples too (FixStand's ankle kp 40 / 60 is far below
-the ~690 N·m/rad gravity stiffness). The web therefore **switches the hoist on** when one of them loads and holds the
-robot rigidly (`hoistHold`). Firmware details: Protection / Sit set every joint but hip pitch, knee, ankle pitch (and for
+the ~690 N·m/rad gravity stiffness). They are therefore **archived** (`runnable: false`); the driver stays for reference. Firmware details: Protection / Sit set every joint but hip pitch, knee, ankle pitch (and for
 Protection elbow, shoulder roll / yaw, right = −left) to 0, kp 100 kd 5, ankles 10 / 0.2, smoothstep over 5 s; Sit:
 after the sit-down START toggles the hip-pitch lock (kp 0 ↔ 100 holding the current angle). FixStand also ramps the
 waist roll / pitch kp from 0 — not reproduced: the sim's waist is freely back-drivable and the hanging robot flails.

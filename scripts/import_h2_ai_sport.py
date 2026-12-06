@@ -181,7 +181,9 @@ def main():
                         "beyond": {"metadata": md, "api_id": api_id, "start": start, "end": end,
                                    "ground_start": api_id == 120}}, runnable=api_id not in BEYOND_FAIL, robot="h2_bm")
 
-    # ---- Non-neural pose FSMs (a tiny walking ONNX is carried as the pack checkpoint but not loaded) ----
+    # ---- Non-neural pose FSMs (a tiny walking ONNX is carried as the pack checkpoint but not loaded). Archived
+    # (runnable: false): open-loop joint PD without balance (Run() reads no IMU), gantry-only states — not useful in
+    # the web. ----
     pose_net = net(hw["inference"]["policy_path_default"])
     for name, fsm, source, kind in (("fix_stand/4_fix_stand", 4, "fsm_fix_stand.yaml", "fix_stand"),
                                     ("sit/3_sit", 3, "fsm_sit.yaml", "sit"),
@@ -189,7 +191,7 @@ def main():
         pc = yload(os.path.join(a.src, "fsm", source))
         pack(name, fsm, "pose", pose_net, kind.replace("_", " ").title(),
              f"firmware measured-pose transition over {pc['total_time']} s, then hold (no balance: runs on the hoist)",
-             pc, extra={"pose": {"kind": kind, "total_time": pc["total_time"]}}, step_dt=pc["control_dt"],
+             pc, extra={"pose": {"kind": kind, "total_time": pc["total_time"]}}, step_dt=pc["control_dt"], runnable=False,
              actions=[{"group": "Sit", "items": [{"combo": "Start", "label": "hip-pitch lock on / off (after the sit-down)"}]}]
              if kind == "sit" else None)
 
@@ -204,7 +206,7 @@ def main():
     pack("ready_box/1101_ready_box", 1101, "pose", pose_net, "ReadyBox",
          "shipping pose captured from the firmware: bent elbows, head down, then hold", {},
          extra={"pose": {"kind": "ready_box", "total_time": 1.0, "target": ready_q,
-                         "kp": ready_kp, "kd": ready_kd}})
+                         "kp": ready_kp, "kd": ready_kd}}, runnable=False)
 
     # ---- 701 WalkNew (the shipped binary selects the H2-Plus 84-observation network) ----
     wn = yload(os.path.join(pol, "walk_new", "h2p_walk_new.yaml"))
