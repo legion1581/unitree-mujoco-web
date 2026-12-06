@@ -1,6 +1,6 @@
-# H2 FSM 100 BeyondMimic: API 177, embedded reference rows 150–340; archived: falls within ~1.5 s here and in the stock firmware on the bench
+# H2 FSM 100 BeyondMimic: API 177, embedded reference rows 150–340
 name: beyond_mimic/100_177_21_03-13-00_SZ_ZHUTUIHENGTI_004_H2P
-robot: h2
+robot: h2_bm
 family: h2_fw
 source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
 control: {step_dt: 0.02, sim_dt: 0.001}

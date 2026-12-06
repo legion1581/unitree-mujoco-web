@@ -33,6 +33,8 @@
   "meshes/waist_roll_link.stl",
   "meshes/waist_yaw_link.stl",
   "h2.xml",
-  "scene.xml"
+  "scene.xml",
+  "h2_bm.xml",
+  "scene_bm.xml"
  ]
 }

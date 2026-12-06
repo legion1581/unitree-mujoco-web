@@ -6,7 +6,7 @@ import { GO2 } from "./go2";
 import { G1 } from "./g1";
 import { G1_AIR } from "./g1_air";
 import { AS2 } from "./as2";
-import { H2 } from "./h2";
+import { H2, H2_BM } from "./h2";
 
 export const SPECS: Record<string, RobotSpec> = {
   r1: R1,
@@ -17,6 +17,7 @@ export const SPECS: Record<string, RobotSpec> = {
   g1_air: G1_AIR,       // 23-DOF Air model; auto-selected for Air-only packs (same UI slot as g1)
   as2: AS2,
   h2: H2,
+  h2_bm: H2_BM,         // H2 + BeyondMimic training armature (scene_bm.xml); BeyondMimic packs select it
 };
 
 export function getSpec(robot: string): RobotSpec {

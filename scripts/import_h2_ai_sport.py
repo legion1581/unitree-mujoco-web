@@ -23,6 +23,11 @@ REG = "registry/h2"
 SRC_TAG = "H2 OTA 1.0.3.1 ai_sport 2.5.4.88"
 
 # 515 HumanTeleop entry latent: the L2-normalised encoder output of default.csv the firmware feeds (bench capture t515)
+# BeyondMimic clips that do not complete on h2_bm (offline replay of the web driver, 2026-12-06) and per-clip notes
+BEYOND_FAIL = {155}
+BEYOND_NOTE = {120: "; goes down to the floor and gets back up", 155: "; archived: an aerial (feet 2 m up), falls at take-off",
+               180: "; 45 s routine", 181: "; 44 s routine"}
+
 TELEOP_LATENT = [
     -0.15376131, -0.011526146, 0.00090464263, 0.1795591, 0.043652643, -0.14152732, 0.089356907, 0.036013406,
     -0.059482146, -0.14026752, -0.16782664, 0.26470035, -0.17910671, -0.093356594, 0.18984944, -0.10119651,
@@ -85,12 +90,12 @@ def main():
     entries = []
 
     def pack(name, fsm, scheme, main_rel, label, note, cfg, aux=None, files=None, extra=None, actions=None,
-             dof=None, step_dt=0.02, runnable=True):
+             dof=None, step_dt=0.02, runnable=True, robot="h2"):
         h = {"firmware": True, "fsm_id": fsm, "obs_scheme": scheme, "cfg": cfg}
         if aux: h["aux_models"] = aux
         if files: h["aux_files"] = files
         if extra: h.update(extra)
-        c = {"name": name, "robot": "h2", "family": "h2_fw", "source": SRC_TAG,
+        c = {"name": name, "robot": robot, "family": "h2_fw", "source": SRC_TAG,
              # 1 kHz plant like the h2vm bench (the firmware's own stack on this model)
              "control": {"step_dt": step_dt, "sim_dt": 0.001},
              "policy": {"path": main_rel, "num_act": dof or 31}, "h2": h,
@@ -100,7 +105,7 @@ def main():
         with open(os.path.join(REPO, path), "w") as f:
             f.write(f"# H2 FSM {fsm} {label}: {note}\n")
             yaml.safe_dump(c, f, sort_keys=False, width=120, default_flow_style=None)
-        entries.append({"name": name, "family": "h2_fw", "robot": "h2", "dof": 31, "policy": main_rel,
+        entries.append({"name": name, "family": "h2_fw", "robot": robot, "dof": 31, "policy": main_rel,
                         "runnable": runnable, "config": path, "note": f"{label} — {note}", "fsm_id": fsm})
 
     # ---- 601 HybridWalk (ONNX; the x / y / default sessions of the shipped config are one file) ----
@@ -144,11 +149,11 @@ def main():
                            # default.csv root quaternion is x y z w -> w x y z
                            "ref_quat": [dq[6], dq[3], dq[4], dq[5]]}})
 
-    # ---- 100 BeyondMimic API library: archived. h2vm bench 2026-12-06, FSM 100 unblocked in fsm_scheduler.yaml, motion
-    # chosen with SetPunchApi {"data": [api]} right after entry, correct torso IMU: the STOCK firmware falls within
-    # ~1-1.5 s ("torso orientation protection") on every API tried (120-130, 153), and 204-209 (29-joint nets) kill
-    # ai_sport. The web driver reproduces the firmware observation (captures b123 / b153), and an offline replay of all
-    # 23 clips on this model falls the same way (also with 5x finer physics or training-style armature). ----
+    # ---- 100 BeyondMimic API library, on the h2_bm model (scene_bm.xml: BeyondMimic training armature). Blocked by
+    # the stock scheduler; bench test (FSM 100 unblocked): the stock firmware falls, entering from standing on the
+    # zero-armature plant, and 204-209 kill ai_sport. In the web: the firmware observation (captures b123 / b153),
+    # seated in each clip's first frame with its velocities (BeyondMimic resets into the reference state), and per-joint
+    # armature = stiffness / (2*pi*10 Hz)^2 -> 22 of 23 clips complete offline. Not: 155 (an aerial, feet 2 m up). ----
     bc = yload(os.path.join(pol, "beyond_mimic", "fsm_cfg.yaml"))
     ba = yload(os.path.join(pol, "beyond_mimic", "api_id.yaml"))
     for row in ba["models"]:
@@ -164,12 +169,10 @@ def main():
             tag = stem.replace("policy.", "").replace("2025-12-", "")
             pack(f"beyond_mimic/100_{api_id}_{tag}", 100, "beyond_mimic",
                  net(f"../policies/beyond_mimic/{model_file}"), "BeyondMimic",
-                 f"API {api_id}, embedded reference rows {start}–{end}; archived: "
-                 + ("crashes the stock ai_sport (29-joint net)" if md.get("joint_names") and len(md["joint_names"]) == 29
-                    else "falls within ~1.5 s here and in the stock firmware on the bench"), bc,
+                 f"API {api_id}, embedded reference rows {start}–{end}" + BEYOND_NOTE.get(api_id, ""), bc,
                  extra={"next_policy": "traj_loco/504_traj_loco",
                         "beyond": {"metadata": md, "api_id": api_id, "start": start, "end": end,
-                                   "ground_start": api_id == 120}}, runnable=False)
+                                   "ground_start": api_id == 120}}, runnable=api_id not in BEYOND_FAIL, robot="h2_bm")
 
     # ---- Non-neural pose FSMs (a tiny walking ONNX is carried as the pack checkpoint but not loaded) ----
     pose_net = net(hw["inference"]["policy_path_default"])

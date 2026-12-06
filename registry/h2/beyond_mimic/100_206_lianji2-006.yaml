@@ -1,6 +1,6 @@
-# H2 FSM 100 BeyondMimic: API 206, embedded reference rows 55–549; archived: crashes the stock ai_sport (29-joint net)
+# H2 FSM 100 BeyondMimic: API 206, embedded reference rows 55–549
 name: beyond_mimic/100_206_lianji2-006
-robot: h2
+robot: h2_bm
 family: h2_fw
 source: H2 OTA 1.0.3.1 ai_sport 2.5.4.88
 control: {step_dt: 0.02, sim_dt: 0.001}

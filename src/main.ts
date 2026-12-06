@@ -12,7 +12,7 @@ import { Panel, type StatusRow } from "./ui/panel";
 
 /** Robot family: r1 + r1_air (EDU 24-DOF / Air 20-DOF) share one UI slot, g1 + g1_air (EDU 29-DOF / Air 23-DOF) one UI
  * slot; go2 is its own. */
-const fam = (r: string) => (r.startsWith("r1") ? "r1" : r.startsWith("g1") ? "g1" : r);
+const fam = (r: string) => (r.startsWith("r1") ? "r1" : r.startsWith("g1") ? "g1" : r.startsWith("h2") ? "h2" : r);
 
 /** Session prefs (robot / terrain / policy) persisted across reloads. */
 const PREFS_KEY = "ume-prefs";

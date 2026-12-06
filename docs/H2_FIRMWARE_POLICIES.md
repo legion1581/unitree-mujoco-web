@@ -6,7 +6,7 @@ decrypted firmware config verbatim under `h2.cfg`); registry `registry/h2/` (gen
 `assets/policies/h2/` (gitignored, from your own module tree).
 
     python3 scripts/import_h2_ai_sport.py --src <.../unitree/module/ai_sport>
-    node scripts/build-packs.mjs --robot h2          # -> policy-packs/h2-all.zip (25 packs, ~251 MB)
+    node scripts/build-packs.mjs --robot h2          # -> policy-packs/h2-all.zip (47 packs, ~285 MB)
 
 `--src` is the module directory holding `fsm/`, `policies/` and `offline_trajectories/`. FMX-wrapped configs are
 decrypted on the fly (`scripts/fmx.py`); `.mnn` nets are converted with `scripts/mnn_graph_to_onnx.py`, `.onnx` nets
@@ -41,7 +41,7 @@ joint space.
 | id | state | stock reachability | in the web |
 |---|---|---|---|
 | 1 / 2 / 3 / 4 | Passive / Protection / Sit / FixStand | unconditional | 2, 3, 4 as pose packs (rigid hoist); Passive = the damping row 803 ends in |
-| 100 | BeyondMimic | blocked (`fsm_scheduler.yaml` `block`); 601 / 701 / 703 → 100 registered | archived, see below |
+| 100 | BeyondMimic | blocked (`fsm_scheduler.yaml` `block`); 601 / 701 / 703 → 100 registered | 22 packs on the `h2_bm` model (1 archived), see below |
 | 502 | HumanMimic (fight library) | not registered + blocked | runnable pack |
 | 503 | HumanMimic2 (older public dances) | not registered + blocked | runnable pack |
 | 504 | TrajLoco | registered, no transition into it (only 504 → 803) | runnable pack |
@@ -104,22 +104,47 @@ the **nearest** expert decodes (expert 1 here, by a wide margin, so only it ship
 the root-rotation term relative to the default trajectory's attitude. Head kp 30 / kd 1, wrists 0. It stands in place
 (firmware: 1.3 cm drift in 11 s; web: the same, upright).
 
-## Archived (`runnable: false`)
+### BeyondMimic
 
-**100 BeyondMimic** (23 checkpoints, API 120–209). With FSM 100 unblocked on the bench and the motion chosen by
-`SetPunchApi {"data": [api]}` (a float vector; other payloads crash ai_sport) right after entry, the **stock firmware
-falls** within ~1–1.5 s on every API tried (120–130, 153; "torso orientation protection"), and the 29-joint clips
-204–209 kill ai_sport. Three observation families: 120–130 obs 148 (31 joints), 153–181 obs 326 (reference steps 0 /
-5 / 10 / 20, 23 actions), 204–209 obs 154 (29 joints). `H2BeyondDriver` reproduces the firmware observation (captures
-b123 / b153: one zero-obs reference query per reference step, then the real call; pelvis gyro and joint velocity
-unscaled; anchor = torso IMU vs reference body 7, yaw-aligned at the first tick). An offline replay of all 23 clips on
-this model falls the same way, also with 5× finer physics or the training-style armature (stiffness / (2π·10)²). The
-H2 Plus body is the H2 body plus hands (identical links, masses, limits), so a different model does not explain it.
+`beyond_mimic/100_<api>_*` (22 packs, API 120–209 without 155) run on **`h2_bm`**: the same H2 bundle compiled from
+`scene_bm.xml` → `h2_bm.xml`, which differs from `h2.xml` only by per-joint **armature = stiffness / (2π·10 Hz)²** from
+the BeyondMimic metadata (hips / knees 0.160 kg·m², waist 0.025 / 0.050, shoulders 0.025 / 0.019, elbows and wrist
+roll 0.019, wrist pitch / yaw 0.0036, ankles 0.0017 / 0.021). The packs select it (`robot: h2_bm`, same UI slot);
+the hand-over to TrajLoco at the end of a clip stays on it. The nets embed their reference motion.
+
+What the firmware does (bench, FSM 100 unblocked, motion chosen with `SetPunchApi {"data": [api]}` right after entry —
+other payload shapes crash ai_sport): per tick one zero-obs reference query per reference step at `time_step` t + s,
+then the real call. Three observation families: 120–130 obs 148 (31 joints), 153–181 obs 326 (reference steps
+0 / 5 / 10 / 20, 23 actions), 204–209 obs 154 (29 joints):
+
+    obs = [ref q(t+s), ref dq(t+s) for each step s;  motion_anchor_ori_b 6;  pelvis gyro;
+           q − default (obs_joint_names, default by joint NAME);  dq;  last raw action]
+    motion_anchor_ori_b = (torso IMU)ᵀ · Rz(δ) · R_ref(body 7 = torso), m00 m01 m10 m11 m20 m21, δ = heading at start
+    target = default + action · action_scale on act_joint_names; wrists and head follow the reference
+
+The driver reproduces this (captures b123 / b153, tick-exact) and, like BeyondMimic training, starts each clip **in
+its reference state**: seated in the first frame with the reference joint / root velocities (several clips start
+mid-motion, e.g. 121 at 9 rad/s).
+
+Why the stock firmware falls on the bench, and why the clips need `h2_bm`: these are high-gain trackers (hip / knee
+kp 633, kd 40) trained with realistic reflected rotor inertia; on the unitree_mujoco H2 (armature 0.01 everywhere) they
+track slow phases but lose the dynamic ones (a fast run fails exactly when the feet should lift). Offline, firmware
+observation: plain model 14 of 23 clips complete; `h2_bm` 22 of 23. The bench additionally enters from the HybridWalk
+stand into a mid-motion reference frame. Kinematics are not the issue: the reference body poses match the H2 model to
+millimetres (the training model's "ankle_roll_link" is the foot), and the H2 Plus differs only by its hands.
+Self-collision, finer physics, ground friction and torque margins made no difference.
+
+Web (production build, final bundle, 2026-12-06): all 22 runnable clips play from their first frame to the end, finish
+standing (1.04 m, tilt ≤ 2°) and hand over to TrajLoco — e.g. 120 goes down to the floor (0.08 m) and back up, 176 /
+177 crouch to 0.48 m, 180 / 181 run their 45 s routines (lowest 0.68 / 0.59 m).
+
+Not runnable: **155** (`BY_MODITIYUEZHUANTI_001`), an aerial (both feet ~2 m up) — falls at take-off under every
+variant tried. The 29-joint clips 204–209 run in the web although they crash the stock ai_sport.
 
 ## Web verification
 
 Production build (`npm run build` + `vite preview`), the final `h2-all.zip` imported into a fresh browser, scripted
-runs covering all 25 runnable packs (`h2_webrun.py`, 2026-12-06), all passing. Walkers: 3 s at a 0.8 m/s command, body
+runs covering all 25 non-BeyondMimic packs (`h2_webrun.py`, 2026-12-06), all passing; BeyondMimic below. Walkers: 3 s at a 0.8 m/s command, body
 velocity over the segment:
 
 | pack | vx (m/s) | end height / tilt |
@@ -149,4 +174,5 @@ afterwards; 502 plays all 19 fight motions and stands afterwards (tilt ≤ 5°).
 
 - 504 TrajLoco walks 6 % faster forward and 26 % faster sideways than the firmware for the same stick: the commanded
   path speeds match the firmware's, so the difference is in how the path is anchored to the estimator odometry.
-- BeyondMimic: see Archived.
+- BeyondMimic 155 (aerial) does not complete.
+- The h2vm bench plant still uses the zero-armature model, so the stock firmware's BeyondMimic falls there.

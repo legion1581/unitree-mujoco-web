@@ -23,7 +23,7 @@
  *               Without the remote's Start toggle the gait / phase slots stay 0 (as captured).
  *  walk_new     701 dual-IMU 84-value stick walker; traj_loco 504 latent/path stick walker + velocity estimator.
  *  mimic_playback  502/503/550/1100 clip libraries; getup 802 / liedown 803 floor transitions.
- *  beyond_mimic 100 embedded-reference API motions (archived: the stock firmware falls too); teleop_moe 515
+ *  beyond_mimic 100 embedded-reference API motions, run on the h2_bm model (training armature); teleop_moe 515
  *               HumanTeleop without a stream (default-trajectory latent, nearest-expert decoder).
  *  pose         2 Protection, 3 Sit, 4 FixStand, 1101 ReadyBox.
  */
@@ -841,11 +841,8 @@ export class H2BeyondDriver extends H2FwBase {
   }
 
   override reset() {
-    if (this.groundStart) {
-      const all = Array.from({ length: this.eng.model.nbody }, (_, i) => i).filter((i) => i !== 0);
-      this.seat(this.default, [Math.SQRT1_2, 0, -Math.SQRT1_2, 0], all, 0.02);
-    } else super.reset();
-    this.last.fill(0); this.tick = this.b.start; this.done = false; this.needSeat = !this.groundStart; this.align = null;
+    super.reset();                    // placeholder; the first step seats the robot in the reference's first frame
+    this.last.fill(0); this.tick = this.b.start; this.done = false; this.needSeat = true; this.align = null;
   }
 
   private ref(t: number) {
@@ -861,7 +858,20 @@ export class H2BeyondDriver extends H2FwBase {
     if (this.needSeat) {
       const q0 = Float64Array.from(this.default);
       m.joint_names.forEach((name, i) => { const j = this.names.indexOf(name); if (j >= 0) q0[j] = rp[i]; });
-      this.seat(q0, ref.body_quat_w.subarray(0, 4), this.feet, 0.002);
+      // ground starts (the get-up clip) lie in their first frame: drop onto every body, not just the feet
+      const drop = this.groundStart ? Array.from({ length: this.eng.model.nbody }, (_, i) => i).filter((i) => i !== 0) : this.feet;
+      this.seat(q0, ref.body_quat_w.subarray(0, 4), drop, 0.002);
+      // BeyondMimic resets into the reference STATE: joint velocities, root linear velocity (world) and root angular
+      // velocity (world in the net, body-local in the free joint). Starting from rest on a moving frame is out of
+      // distribution (offline: 123 falls from rest, completes when seated with velocities).
+      const qv = this.eng.qvel;
+      m.joint_names.forEach((name, i) => { const j = this.names.indexOf(name); if (j >= 0 && this.vadr[j] >= 0) qv[this.vadr[j]] = ref.joint_vel[i]; });
+      const Rb = qmat(ref.body_quat_w.subarray(0, 4)), w = ref.body_ang_vel_w.subarray(0, 3);
+      for (let i = 0; i < 3; i++) {
+        qv[this.bqv + i] = ref.body_lin_vel_w[i];
+        qv[this.bqv + 3 + i] = Rb[i] * w[0] + Rb[3 + i] * w[1] + Rb[6 + i] * w[2];   // Rᵀ·ω
+      }
+      this.eng.forward();
       this.needSeat = false;
     }
     const Rt = qmat(this.eng.sensorData("secondary_imu_quat")), Ra = qmat(ref.body_quat_w.subarray(7 * 4, 8 * 4));

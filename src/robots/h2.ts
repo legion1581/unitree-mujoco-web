@@ -45,3 +45,9 @@ export const H2: RobotSpec = {
   fall_height: 0.6,        // pelvis z below this = fell (stands ~1.03 m; lying ~0.15 m)
   sim_dt: 0.001,
 };
+
+/** H2 with the BeyondMimic training rotor inertia (scene_bm.xml → h2_bm.xml: per-joint armature = stiffness /
+ * (2π·10 Hz)², from the BeyondMimic metadata; hips / knees 0.16 kg·m² instead of the model's 0.01). The 100
+ * BeyondMimic packs need it: offline, 22 of 23 clips complete on it, while on the plain model the high-gain tracking
+ * falls in the dynamic phases. Same joints / bundle; shares the H2 slot in the UI. */
+export const H2_BM: RobotSpec = { ...H2, robot: "h2_bm", scene: "scene_bm.xml" };

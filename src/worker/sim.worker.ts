@@ -12,7 +12,7 @@ import { getSpec, SPECS } from "../robots";
 
 /** Robot family: r1 + r1_air (+ r1_air_edu) share one UI slot (EDU 24-DOF / Air 20-DOF, two scenes of one
  * bundle), as do g1 + g1_air; go2 is its own. */
-const fam = (r: string) => (r.startsWith("r1") ? "r1" : r.startsWith("g1") ? "g1" : r);
+const fam = (r: string) => (r.startsWith("r1") ? "r1" : r.startsWith("g1") ? "g1" : r.startsWith("h2") ? "h2" : r);
 /** R1 variants a pack entry runs on: its declared `models`, else from the pack robot (r1_air = Air). */
 const r1Models = (e: PolicyEntry): string[] =>
   e.models?.length ? e.models : [e.robot === "r1_air" ? "air" : "edu"];
@@ -280,6 +280,9 @@ class SimWorker {
       const air = (m.length === 1 && m[0] === "air") || (m.includes("air") && this.robot === "r1_air");
       return air ? "r1_air" : "r1_air_edu";
     }
+    // H2: BeyondMimic packs run on h2_bm (training armature); a hand-over (keep) stays on the model already loaded
+    // (BeyondMimic -> TrajLoco continues on h2_bm instead of recompiling and re-seating)
+    if (fam(entry.robot) === "h2") return keep && fam(this.robot) === "h2" ? this.robot : entry.robot;
     if (entry.robot !== "g1") return entry.robot;
     const m = entry.models ?? [];
     if (m.length === 1 && m[0] === "air") return "g1_air";
