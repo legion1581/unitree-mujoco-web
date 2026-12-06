@@ -281,22 +281,17 @@ const AS2_RULES: Rule[] = [
 ];
 
 // ---- H2 (official unitree.com/H2 renders and launch photos: satin pearl-silver shell over head, torso, pelvis, arms,
-// thighs and shins; black waist band, hip-joint housings, ankles, feet and hands; a lighter warm-pearl bionic face
-// with dark eyes) --------------------------------------------------------------------------------------------------
+// thighs and shins; black waist band, hip-joint housings, ankles, feet and hands; a lighter warm-pearl face) --------------------------------------------------------------------------------------------------
 const H2_SILVER: Paint = { color: 0xa2a6ad, finish: "pearl" };      // shell (#d4d6da lit … #9a9ea5 shade in photos)
-const H2_FACE: Paint = { color: 0xebe7ea, finish: "pearl" };        // bionic face, slightly warm / lilac pearl
-const H2_EYE: Paint = { color: 0x1b1c21, finish: "gloss" };          // eyes
+const H2_FACE: Paint = { color: 0xcfcccf, finish: "satin" };        // face: soft warm pearl, a shade lighter than the shell
 const H2_BLACK: Paint = { color: 0x1d1e21, finish: "satin" };       // waist band, hip housings, ankle links
 const H2_HAND: Paint = { color: 0x202124, finish: "rubber" };       // black hands (glove-like)
 const H2_SHOE: Paint = { color: 0x18191c, finish: "rubber" };       // feet / soles
 
-/** head_yaw_link.stl frame: face toward +x, head spans z −0.086 … 0.117. The model's face is a smooth mannequin
- * shell, so the eyes are painted on: two almond shapes at ear-disc height (as in the product photos) on the
- * forward-facing surface. The raised ear discs (centre x 0.013, z 0.031, r 27 mm, |y| > 0.061) take the body
- * silver, as on the robot. */
-const h2Eye = (y: number, z: number) => ((Math.abs(y) - 0.027) / 0.0135) ** 2 + ((z - 0.03) / 0.006) ** 2 < 1;
+/** head_yaw_link.stl frame: face toward +x. The model's face is a smooth featureless mannequin shell; painted-on
+ * eyes read as a mask, so it stays plain. The raised ear discs (centre x 0.013, z 0.031, r 27 mm, |y| > 0.061)
+ * take the body silver, as on the robot. */
 const H2_HEAD_REGIONS: Region[] = [
-  { paint: H2_EYE, test: (x, y, z, nx) => nx > 0.35 && x > 0.05 && h2Eye(y, z) },
   { paint: H2_SILVER, test: (x, y, z, nx, ny) => Math.abs(y) > 0.061 && Math.abs(ny) > 0.5 && Math.hypot(x - 0.013, z - 0.031) < 0.027 },
 ];
 
@@ -317,7 +312,8 @@ const H2_RULES: Rule[] = [
   { re: /^hip_pitch$/, paint: H2_BLACK },
   { re: /^ankle_roll$/, paint: H2_BLACK },
   { re: /^ankle_pitch$/, paint: H2_SHOE },
-  { re: /^wrist_(pitch|yaw)$/, paint: H2_HAND },
+  // wrist_yaw_link.stl = wrist block (shell, x −0.03 … 0.06) + the hand (shell, x 0.045 … 0.21): only the hand is black
+  { re: /^wrist_yaw$/, paint: H2_SILVER, regions: [{ scope: "shell", paint: H2_HAND, test: (x, y, z, nx, ny, nz, sx) => sx > 0.1 }] },
 ];
 
 const PALETTES: Record<string, Palette> = {
