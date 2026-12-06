@@ -78,7 +78,11 @@ Mimic family core (802 / 803 / 502 / 503 / 550 / 1100), verified tick-exact on t
 oldest first `[gyro·0.2, gravity, q−def (23), dq·0.05, last raw act]`, `cmd` 73 = 64-d VQ latent (CSV columns 0..63 of
 the current row) + root position error 3 (0 when masked) + root rotation error 6 = Rz(ψ)ᵀ·(A·R_ref·Rᵀ)·Rz(ψ) written
 m00 m01 m10 m11 m20 m21 (R_ref from CSV columns 67..70, A = Rz(yaw(q₀ ⊗ q_ref₀*)) recorded at clip start); target =
-default + act on the 23 non-wrist joints, head kp 160 kd 4.
+default + act on the 23 non-wrist joints, head kp 160 kd 4. Wrists: the networks never drive them. With
+`mask_wrist: true` (502, 550, 1100, 803) the firmware commands 0 (bench lowcmd), which on this model's open hands reads
+as flat "claw" palms; with `mask_wrist: false` (remote dance) they follow CSV columns 73..78. The decoders are
+H2 Plus-trained (`h2p_*`, which differs from H2 only in the hands), so the body kinematics match the H2 model. Web
+deviation: 502 sets `ref_wrists: true` and follows the clip wrists, low-passed with τ 0.15 s, back to 0 in the idle walk.
 
 ### Clip libraries
 

@@ -533,6 +533,9 @@ interface IdleWalkCfg {
 interface PlaybackCfg {
   stance?: string; stance_net?: string; stance_mask_root_pos?: boolean;
   idle_walk?: IdleWalkCfg;
+  /** follow the clips' wrist columns although the config masks them (502: mask_wrist true leaves the open hands
+   * flat-palmed, which looks like claws on this model) */
+  ref_wrists?: boolean;
   getup?: { front: string; back: string; combo: string; fps?: number };
   motions: PlaybackMotion[]; auto_play?: boolean; done_on_end?: boolean; maneuver?: boolean;
 }
@@ -588,6 +591,18 @@ export class H2MimicPlaybackDriver extends H2MimicBase {
     if (i >= 0 && !this.playing && !this.lying) this.pending = i;
   }
 
+  private wrist = new Float64Array(6);
+  /** Wrist (fixed joint) targets. The firmware commands the clip's wrist columns when it uses them (r550) and 0
+   * otherwise (m550, m1100, t515, m803 lowcmd) — not the entry pose. With `ref_wrists` (a web choice) the change
+   * between clip and idle is smoothed (τ 0.15 s) instead of jumping. */
+  private wristTo(base: Float64Array, ref: Float32Array | null) {
+    const a = this.p.ref_wrists ? 1 - Math.exp(-0.02 / 0.15) : 1;
+    for (let i = 0; i < 6; i++) {
+      this.wrist[i] += a * ((ref ? ref[i] : 0) - this.wrist[i]);
+      base[this.fixed[i]] = this.wrist[i];
+    }
+  }
+
   private motion(i: number): PlaybackMotion { return i <= -2 ? this.getupMotions[-2 - i] : this.p.motions[i]; }
 
   override reset() {
@@ -597,6 +612,7 @@ export class H2MimicPlaybackDriver extends H2MimicBase {
     this.current = this.p.stance ? -1 : 0;
     this.playing = !this.p.stance; this.initialized = false; this.pending = null;
     this.lp = [0, 0, 0]; this.vel = [0, 0, 0]; this.offs = 0; this.lying = false; this.tick = 0;
+    this.wrist = Float64Array.from(this.fixed, (j) => this.readQ()[0][j]);   // smooth from where they are
   }
 
   private motionRows(m: PlaybackMotion): [number, number] {
@@ -644,7 +660,7 @@ export class H2MimicPlaybackDriver extends H2MimicBase {
     cmd.set([1, 0, 0, 1, 0, 0], 70);
     const act = await this.infer(this.nets[w.net] ?? this.nets.main, cmd);
     const base = Float64Array.from(this.default);
-    for (const j of this.fixed) base[j] = this.q0[j];
+    this.wristTo(base, null);
     const target = this.actTarget(act, base);
     this.offs = Math.min(1, this.offs + 0.02);           // joint_offset_at_adapt_walk ramps in over 1 s
     w.offset.forEach((o, j) => { if (o) target[j] += this.offs * o; });
@@ -673,13 +689,13 @@ export class H2MimicPlaybackDriver extends H2MimicBase {
       (this.h.cfg.min_root_pos_error as number | undefined) ?? 0);
     const act = await this.infer(net, cmd);
     const base = Float64Array.from(this.default);
-    for (const j of this.fixed) base[j] = this.q0[j];
+    const c = this.h.cfg as unknown as { mask_wrist?: boolean; head_pitch_positive_scale?: number;
+      head_pitch_scale?: number; head_yaw_scale?: number; head_smooth_process?: number };
+    // wrists: the clip's columns 73..78 unless masked (502: the web follows them anyway, `ref_wrists`), else 0
+    this.wristTo(base, ref.length >= 79 && (!c.mask_wrist || (this.p.ref_wrists && !stance)) ? ref.subarray(73, 79) : null);
     const target = this.actTarget(act, base);
 
     if (ref.length >= 79) {
-      const c = this.h.cfg as unknown as { mask_wrist?: boolean; head_pitch_positive_scale?: number;
-        head_pitch_scale?: number; head_yaw_scale?: number; head_smooth_process?: number };
-      if (!c.mask_wrist) for (let i = 0; i < 6; i++) target[this.fixed[i]] = ref[73 + i];
       const hp = ref[71] * (ref[71] > 0 ? (c.head_pitch_positive_scale ?? 1) : 1) * (c.head_pitch_scale ?? 1);
       const hy = ref[72] * (c.head_yaw_scale ?? 1), tau = c.head_smooth_process ?? 0;
       const a = tau > 0 ? 1 - Math.exp(-0.02 / tau) : 1;
@@ -764,7 +780,6 @@ export class H2LiedownDriver extends H2MimicBase {
   maneuver = true;
   private readonly l: LiedownBlock;
   private k = -1;
-  private q0: Float64Array = new Float64Array(31);
   private limp = false;
 
   constructor(cfg: EvalConfig, spec: RobotSpec, eng: Engine, nets: Nets, files: Record<string, Traj>) {
@@ -792,10 +807,9 @@ export class H2LiedownDriver extends H2MimicBase {
   async step(): Promise<Float64Array> {
     const t = this.files[this.l.clip], [q] = this.readQ();
     if (this.limp) { this.lastFrame = this.mimicFrame(); return Float64Array.from(q); }
-    if (this.k < 0) { this.recordAlign(this.row(t, 0)); this.q0 = Float64Array.from(q); this.k = 0; this.gains(); }
+    if (this.k < 0) { this.recordAlign(this.row(t, 0)); this.k = 0; this.gains(); }
     const act = await this.infer(this.nets.main, this.cmdVec(this.row(t, this.k)));
-    const base = new Float64Array(31);
-    for (const j of this.fixed) base[j] = this.q0[j];
+    const base = new Float64Array(31);           // wrists 0 (bench m803 lowcmd)
     const want = this.actTarget(act, base);
     if (++this.k >= t.nRows) { this.limp = true; this.passive(); }
     return want;

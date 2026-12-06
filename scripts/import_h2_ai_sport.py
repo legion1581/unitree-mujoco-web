@@ -339,6 +339,9 @@ def main():
                            "min_v": list(hm["min_valid_lin_vel"]), "min_w": hm["min_valid_ang_vel"],
                            "offset": list(hm["joint_offset_at_adapt_walk"])},
              "getup": {"front": "getup_front", "back": "getup_back", "combo": "L2+Up", "fps": 50},
+             # mask_wrist: true -> the firmware drops the clips' wrist columns (flat open palms = "claws" on this
+             # model's open hands); the web follows them (a deliberate deviation, smoothed into the idle 0)
+             "ref_wrists": True,
              "motions": fight_motions}},
          actions=fight_actions)
 
