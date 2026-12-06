@@ -42,6 +42,13 @@ Recorded in the browser app, flat terrain, hoist off, real time. The number is t
 <tr><td align="center" width="33%"><img src="docs/media/g1_dance.gif" alt="Bruce Lee take · 503 human mimic"><br><sub>Bruce Lee take · 503 human mimic</sub></td><td align="center" width="33%"><img src="docs/media/g1_getup.gif" alt="Get up from the floor · 1001"><br><sub>Get up from the floor · 1001</sub></td><td align="center" width="33%"><img src="docs/media/g1_dance2.gif" alt="Dance · 503 human mimic"><br><sub>Dance · 503 human mimic</sub></td></tr>
 </table>
 
+### H2
+
+<table>
+<tr><td align="center" width="33%"><img src="docs/media/h2_walk.gif" alt="Walk · 504 TrajLoco"><br><sub>Walk · 504 TrajLoco</sub></td><td align="center" width="33%"><img src="docs/media/h2_jumpkick.gif" alt="Jump kick 1 · 100 BeyondMimic (API 122)"><br><sub>Jump kick 1 · 100 BeyondMimic (API 122)</sub></td><td align="center" width="33%"><img src="docs/media/h2_dance.gif" alt="Dance 404 · 550 public dances"><br><sub>Dance 404 · 550 public dances</sub></td></tr>
+<tr><td align="center" width="33%"><img src="docs/media/h2_liedown.gif" alt="Lie down face up · 803"><br><sub>Lie down face up · 803</sub></td><td align="center" width="33%"><img src="docs/media/h2_strike.gif" alt="Power strike · 502 fight library (40)"><br><sub>Power strike · 502 fight library (40)</sub></td><td align="center" width="33%"><img src="docs/media/h2_aerial.gif" alt="Aerial kick · 100 BeyondMimic (API 128)"><br><sub>Aerial kick · 100 BeyondMimic (API 128)</sub></td></tr>
+</table>
+
 ## Quick start
 
 ```bash
